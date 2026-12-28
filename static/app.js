@@ -1244,6 +1244,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (refreshDepsBtn) refreshDepsBtn.addEventListener("click", () => loadDependencies());
     if (installDepsBtn) installDepsBtn.addEventListener("click", () => startTerminalRun("install-deps", "", installDepsBtn));
+    if (refreshTuningBtn) refreshTuningBtn.addEventListener("click", () => loadTuningActions());
 
     document.getElementById("close-diagnostic-modal").addEventListener("click", closeDiagnosticModal);
     diagnosticModal.addEventListener("click", event => {
