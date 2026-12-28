@@ -157,6 +157,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("diagnostic-solution-label").textContent = t("solution");
         document.getElementById("diagnostic-command-label").textContent = t("command");
         if (typeof syncPauseLiveButton === "function") syncPauseLiveButton();
+        if (typeof bindCommandButtons === "function") bindCommandButtons(document);
     }
 
     function localizeIssue(issue) {
@@ -441,6 +442,50 @@ document.addEventListener("DOMContentLoaded", () => {
         if (btnE) btnE.onclick = () => downloadTextFile('pkglist-qqe.txt', (exports.explicit||[]).join('\n') + (exports.explicit && exports.explicit.length ? '\n' : ''));
         if (btnA) btnA.onclick = () => downloadTextFile('aurlist-qqm.txt', (exports.aur_foreign||[]).join('\n') + (exports.aur_foreign && exports.aur_foreign.length ? '\n' : ''));
     }
+
+    function bindCommandButtons(root=document) {
+        root.querySelectorAll(".copy-action-btn").forEach(btn => {
+            const cmd = btn.getAttribute("data-cmd") || "";
+
+            // Add "Run in terminal" button next to copy buttons (when missing)
+            if (!btn.dataset.runAdded && cmd && !btn.classList.contains("no-run")) {
+                const runBtn = document.createElement("button");
+                runBtn.className = "btn btn-outline btn-sm run-action-btn";
+                runBtn.setAttribute("data-run-cmd", cmd);
+                runBtn.innerHTML = `<i class="fa-solid fa-terminal"></i> <span>${currentLanguage === "es" ? "Ejecutar" : "Run"}</span>`;
+                runBtn.addEventListener("click", () => startTerminalRun("run", runBtn.getAttribute("data-run-cmd") || cmd, runBtn));
+                btn.insertAdjacentElement("afterend", runBtn);
+                btn.dataset.runAdded = "1";
+            } else if (btn.dataset.runAdded === "1") {
+                // keep run command in sync (e.g. charge limit slider)
+                const next = btn.nextElementSibling;
+                if (next && next.classList.contains("run-action-btn")) {
+                    next.setAttribute("data-run-cmd", cmd);
+                    const label = next.querySelector('span');
+                    if (label) label.textContent = currentLanguage === "es" ? "Ejecutar" : "Run";
+                }
+            }
+
+            if (btn.dataset.bound === "1") return;
+            btn.dataset.bound = "1";
+            btn.addEventListener("click", () => {
+                const cmdNow = btn.getAttribute("data-cmd") || "";
+                navigator.clipboard.writeText(cmdNow).then(() => {
+                    const originalText = btn.innerHTML;
+                    btn.innerHTML = `<i class="fa-solid fa-check"></i> ${t("copied")}`;
+                    btn.style.backgroundColor = "var(--success)";
+                    btn.style.color = "#fff";
+                    setTimeout(() => {
+                        btn.innerHTML = originalText;
+                        btn.style.backgroundColor = "";
+                        btn.style.color = "";
+                    }, 1500);
+                }).catch(err => {
+                    alert("Error al copiar: " + err);
+                });
+            });
+        });
+    }
     function renderDashboard(data) {
         if (data.system) {
             applyDistroTheme(data.system.distribution_id);
@@ -695,27 +740,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         applyLanguage();
 
-        // Add copy action listeners
-        document.querySelectorAll(".copy-action-btn").forEach(btn => {
-            if (btn.dataset.bound === "1") return;
-            btn.dataset.bound = "1";
-            btn.addEventListener("click", () => {
-                const cmd = btn.getAttribute("data-cmd") || "";
-                navigator.clipboard.writeText(cmd).then(() => {
-                    const originalText = btn.innerHTML;
-                    btn.innerHTML = `<i class="fa-solid fa-check"></i> ${t("copied")}`;
-                    btn.style.backgroundColor = "var(--success)";
-                    btn.style.color = "#fff";
-                    setTimeout(() => {
-                        btn.innerHTML = originalText;
-                        btn.style.backgroundColor = "";
-                        btn.style.color = "";
-                    }, 1500);
-                }).catch(err => {
-                    alert("Error al copiar: " + err);
-                });
-            });
-        });
+        bindCommandButtons(document);
     }
 
     // ---------- Live Monitor ----------
@@ -1000,18 +1025,32 @@ document.addEventListener("DOMContentLoaded", () => {
         }).catch(() => {});
     }
 
-    async function startTerminalRun(action) {
+    async function startTerminalRun(action, command = "", sourceBtn = null) {
         const isCleanup = action === "cleanup";
-        const btn = isCleanup ? cleanupBtn : installRecommendationsBtn;
-        if (!confirm(t(isCleanup ? "cleanupConfirm" : "installConfirm"))) return;
+        const isInstall = action === "install";
+        const isRun = action === "run";
+        const btn = sourceBtn || (isCleanup ? cleanupBtn : (isInstall ? installRecommendationsBtn : null));
 
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparando...';
+        if (isCleanup && !confirm(t("cleanupConfirm"))) return;
+        if (isInstall && !confirm(t("installConfirm"))) return;
+        if (isRun) {
+            const msg = currentLanguage === "es"
+                ? `Se ejecutará este comando en la terminal embebida:\n\n${command}\n\n¿Continuar?`
+                : `This command will run in the embedded terminal:\n\n${command}\n\nContinue?`;
+            if (!confirm(msg)) return;
+        }
+
+        const originalHtml = btn ? btn.innerHTML : "";
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ...';
+        }
         try {
+            const payload = isRun ? { action, command } : { action };
             const res = await apiFetch("/api/terminal/start", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ action })
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.detail || "No se pudo iniciar la terminal");
@@ -1023,8 +1062,10 @@ document.addEventListener("DOMContentLoaded", () => {
         } catch (error) {
             alert(error.message);
         } finally {
-            btn.disabled = false;
-            btn.innerHTML = `<i class="fa-solid fa-terminal"></i> ${t(isCleanup ? "cleanupAction" : "install")}`;
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
         }
     }
 

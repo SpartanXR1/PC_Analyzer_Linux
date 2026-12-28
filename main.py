@@ -15,7 +15,7 @@ import webbrowser
 from analyzer import detect_package_manager, launch_cleanup_terminal, launch_commands_terminal, perform_scan, get_live_stats, get_cleanup_commands
 from terminal_session import start_session, get_active_session, stop_active_session
 
-APP_VERSION = "0.0.4-pre-rc"
+APP_VERSION = "0.0.5-pre-rc"
 
 app = FastAPI(
     title="PC Analyzer Linux",
@@ -157,6 +157,7 @@ def api_install_recommendations():
 
 class TerminalStartPayload(BaseModel):
     action: str = ""
+    command: str = ""
 
 
 class TerminalInputPayload(BaseModel):
@@ -176,8 +177,16 @@ def api_terminal_start(payload: TerminalStartPayload):
         title = "Instalación de paquetes recomendados"
         if not commands:
             raise HTTPException(status_code=404, detail="No hay paquetes disponibles para instalar.")
+    elif action == "run":
+        command = (payload.command or "").strip()
+        if not command:
+            raise HTTPException(status_code=400, detail="Falta el comando a ejecutar.")
+        if len(command) > 4000:
+            raise HTTPException(status_code=400, detail="Comando demasiado largo.")
+        commands = [command]
+        title = "Ejecución de comando"
     else:
-        raise HTTPException(status_code=400, detail="Acción no válida. Usa 'cleanup' o 'install'.")
+        raise HTTPException(status_code=400, detail="Acción no válida. Usa 'cleanup', 'install' o 'run'.")
     session = start_session(commands, title)
     return {"id": session.id, "title": session.title, "count": len(commands)}
 
