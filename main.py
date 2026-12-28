@@ -15,6 +15,8 @@ import webbrowser
 from analyzer import detect_package_manager, launch_cleanup_terminal, launch_commands_terminal, perform_scan, get_live_stats, get_cleanup_commands
 from terminal_session import start_session, get_active_session, stop_active_session
 
+APP_VERSION = "0.0.4-pre-rc"
+
 app = FastAPI(
     title="PC Analyzer Linux",
     # The API can run shell commands as the user: do not publish a map of it.
@@ -96,7 +98,9 @@ def check_heartbeat():
 @app.get("/api/scan")
 def api_scan():
     try:
-        return perform_scan()
+        data = perform_scan()
+        data["version"] = APP_VERSION
+        return data
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -266,6 +270,9 @@ static_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 if not os.path.exists(static_path):
     os.makedirs(static_path)
 
+VERSION_PLACEHOLDER = "__PC_ANALYZER_VERSION__"
+
+
 @app.get("/", response_class=HTMLResponse)
 def get_index():
     index_file = os.path.join(static_path, "index.html")
@@ -273,7 +280,9 @@ def get_index():
         with open(index_file, "r") as f:
             html = f.read()
         # Hand the per-process token to our own frontend only.
-        return HTMLResponse(content=html.replace(TOKEN_PLACEHOLDER, API_TOKEN))
+        html = html.replace(TOKEN_PLACEHOLDER, API_TOKEN)
+        html = html.replace(VERSION_PLACEHOLDER, APP_VERSION)
+        return HTMLResponse(content=html)
     return HTMLResponse(content="<h1>PC Analyzer Linux</h1><p>Frontend assets are building...</p>")
 
 app.mount("/static", StaticFiles(directory=static_path), name="static")

@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PC Analyzer - Linux</title>
     <meta name="pc-analyzer-token" content="__PC_ANALYZER_TOKEN__">
+    <meta name="pc-analyzer-version" content="__PC_ANALYZER_VERSION__">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Plus+Jakarta+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/static/styles.css?v=13">
+    <link rel="stylesheet" href="/static/styles.css?v=14">
 </head>
 <body>
     <div class="glow-bg"></div>
@@ -19,7 +20,10 @@
             <div class="logo-area">
                 <div class="logo-icon"><i class="fa-solid fa-laptop-medical"></i></div>
                 <div>
-                    <h1>PC Analyzer</h1>
+                    <div class="title-row">
+                        <h1>PC Analyzer</h1>
+                        <span id="app-version" class="version-badge">v__PC_ANALYZER_VERSION__</span>
+                    </div>
                     <p id="system-subtitle" class="subtitle">Optimizador & Recomendador para Linux</p>
                 </div>
             </div>
@@ -34,172 +38,350 @@
             </div>
         </header>
 
+        <!-- Tabs -->
+        <nav class="tabs-bar" aria-label="Secciones">
+            <button class="tab-btn active" data-tab="resumen"><i class="fa-solid fa-gauge-high"></i> <span data-i18n="tabResumen">Resumen</span></button>
+            <button class="tab-btn" data-tab="envivo"><i class="fa-solid fa-chart-line"></i> <span data-i18n="tabLive">En vivo</span></button>
+            <button class="tab-btn" data-tab="almacenamiento"><i class="fa-solid fa-hard-drive"></i> <span data-i18n="tabStorage">Almacenamiento</span></button>
+            <button class="tab-btn" data-tab="seguridad"><i class="fa-solid fa-shield-halved"></i> <span data-i18n="tabSecurity">Seguridad</span></button>
+            <button class="tab-btn" data-tab="rendimiento"><i class="fa-solid fa-bolt"></i> <span data-i18n="tabPerformance">Rendimiento</span></button>
+            <button class="tab-btn" data-tab="diagnostico"><i class="fa-solid fa-broom"></i> <span data-i18n="tabMaintenance">Diagnóstico y Limpieza</span></button>
+        </nav>
+
         <!-- Main Dashboard -->
         <main class="dashboard-grid">
-            
-            <!-- System Stats Grid -->
-            <section class="card stats-card col-span-3">
-                <h2><i class="fa-solid fa-microchip header-icon"></i> <span data-i18n="hardware">Hardware y Estado Actual</span></h2>
-                <div class="stats-grid">
-                    <!-- CPU Card -->
-                    <div class="stat-subcard">
-                        <div class="stat-icon cpu-theme"><i class="fa-solid fa-cpu"></i></div>
-                        <div class="stat-details">
-                            <h3 data-i18n="cpu">CPU</h3>
-                            <p id="cpu-model" class="stat-value">Cargando...</p>
-                            <div class="stat-meta">
-                                <span><i class="fa-solid fa-gauge-high"></i> <span data-i18n="driver">Driver</span>: <strong id="cpu-driver">-</strong></span>
-                                <span><i class="fa-solid fa-sliders"></i> <span data-i18n="governor">Gobernador</span>: <strong id="cpu-gov">-</strong></span>
-                                <span><i class="fa-solid fa-temperature-half"></i> <span data-i18n="temperature">Temperatura</span>: <strong id="cpu-temp">-</strong></span>
-                            </div>
-                        </div>
-                    </div>
 
-                    <!-- GPU Card -->
-                    <div class="stat-subcard">
-                        <div class="stat-icon gpu-theme"><i class="fa-solid fa-vr-cardboard"></i></div>
-                        <div class="stat-details">
-                            <h3 data-i18n="graphics">Gráficos (GPU)</h3>
-                            <div id="gpu-container">
-                                <p class="stat-value">Cargando...</p>
+            <!-- TAB: Resumen -->
+            <div class="tab-panel active" data-tab-panel="resumen">
+                <section class="card stats-card col-span-3">
+                    <h2><i class="fa-solid fa-microchip header-icon"></i> <span data-i18n="hardware">Hardware y Estado Actual</span></h2>
+                    <div class="stats-grid">
+                        <!-- CPU Card -->
+                        <div class="stat-subcard">
+                            <div class="stat-icon cpu-theme"><i class="fa-solid fa-cpu"></i></div>
+                            <div class="stat-details">
+                                <h3 data-i18n="cpu">CPU</h3>
+                                <p id="cpu-model" class="stat-value">Cargando...</p>
+                                <div class="stat-meta">
+                                    <span><i class="fa-solid fa-gauge-high"></i> <span data-i18n="driver">Driver</span>: <strong id="cpu-driver">-</strong></span>
+                                    <span><i class="fa-solid fa-sliders"></i> <span data-i18n="governor">Gobernador</span>: <strong id="cpu-gov">-</strong></span>
+                                    <span><i class="fa-solid fa-temperature-half"></i> <span data-i18n="temperature">Temperatura</span>: <strong id="cpu-temp">-</strong></span>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- Battery Card -->
-                    <div class="stat-subcard">
-                        <div class="stat-icon bat-theme"><i class="fa-solid fa-battery-three-quarters"></i></div>
-                        <div class="stat-details">
-                            <h3 data-i18n="battery">Batería</h3>
-                            <p id="bat-status" class="stat-value">Cargando...</p>
-                            <div class="stat-meta">
-                                <span><span data-i18n="charge">Carga</span>: <strong id="bat-charge">-</strong></span>
-                                <span><span data-i18n="health">Salud</span>: <strong id="bat-health">-</strong></span>
-                                <span><span data-i18n="power">Consumo</span>: <strong id="bat-draw">-</strong></span>
-                            </div>
-                            <div class="progress-bar-container">
-                                <div id="bat-progress" class="progress-bar" style="width: 0%"></div>
+                        <!-- GPU Card -->
+                        <div class="stat-subcard">
+                            <div class="stat-icon gpu-theme"><i class="fa-solid fa-vr-cardboard"></i></div>
+                            <div class="stat-details">
+                                <h3 data-i18n="graphics">Gráficos (GPU)</h3>
+                                <div id="gpu-container">
+                                    <p class="stat-value">Cargando...</p>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- RAM Card -->
-                    <div class="stat-subcard">
-                        <div class="stat-icon ram-theme"><i class="fa-solid fa-memory"></i></div>
-                        <div class="stat-details">
-                            <h3 data-i18n="memory">Memoria RAM</h3>
-                            <p id="ram-status" class="stat-value">Cargando...</p>
-                            <div class="stat-meta">
-                                <span><span data-i18n="ramUsed">En uso</span>: <strong id="ram-used">-</strong></span>
-                                <span><span data-i18n="ramAvailable">Disponible</span>: <strong id="ram-available">-</strong></span>
-                                <span><span data-i18n="swap">Swap</span>: <strong id="swap-status">-</strong></span>
+                        <!-- Battery Card -->
+                        <div class="stat-subcard">
+                            <div class="stat-icon bat-theme"><i class="fa-solid fa-battery-three-quarters"></i></div>
+                            <div class="stat-details">
+                                <h3 data-i18n="battery">Batería</h3>
+                                <p id="bat-status" class="stat-value">Cargando...</p>
+                                <div class="stat-meta">
+                                    <span><span data-i18n="charge">Carga</span>: <strong id="bat-charge">-</strong></span>
+                                    <span><span data-i18n="health">Salud</span>: <strong id="bat-health">-</strong></span>
+                                    <span><span data-i18n="power">Consumo</span>: <strong id="bat-draw">-</strong></span>
+                                </div>
+                                <div class="progress-bar-container">
+                                    <div id="bat-progress" class="progress-bar" style="width: 0%"></div>
+                                </div>
                             </div>
-                            <div class="progress-bar-container">
-                                <div id="ram-progress" class="progress-bar" style="width: 0%"></div>
+                        </div>
+
+                        <!-- RAM Card -->
+                        <div class="stat-subcard">
+                            <div class="stat-icon ram-theme"><i class="fa-solid fa-memory"></i></div>
+                            <div class="stat-details">
+                                <h3 data-i18n="memory">Memoria RAM</h3>
+                                <p id="ram-status" class="stat-value">Cargando...</p>
+                                <div class="stat-meta">
+                                    <span><span data-i18n="ramUsed">En uso</span>: <strong id="ram-used">-</strong></span>
+                                    <span><span data-i18n="ramAvailable">Disponible</span>: <strong id="ram-available">-</strong></span>
+                                    <span><span data-i18n="swap">Swap</span>: <strong id="swap-status">-</strong></span>
+                                </div>
+                                <div class="progress-bar-container">
+                                    <div id="ram-progress" class="progress-bar" style="width: 0%"></div>
+                                </div>
                             </div>
                         </div>
                     </div>
+                </section>
+
+                <div class="grid-two">
+                    <section class="card">
+                        <h2><i class="fa-solid fa-triangle-exclamation header-icon icon-warn"></i> <span data-i18n="diagnostics">Diagnósticos e Incidencias</span></h2>
+                        <div id="issues-list" class="flex-column gap-md">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-circle-check"></i>
+                                <p data-i18n="initialIssues">No se han encontrado problemas. Haz un escaneo para analizar tu sistema.</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="section-heading">
+                            <h2><i class="fa-solid fa-cubes-stacked header-icon icon-info"></i> <span data-i18n="packages">Paquetes Recomendados</span></h2>
+                            <button id="install-recommendations-btn" class="btn btn-primary btn-sm" disabled>
+                                <i class="fa-solid fa-terminal"></i> <span data-i18n="install">Instalar</span>
+                            </button>
+                        </div>
+                        <div id="recs-list" class="flex-column gap-md">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-box-open"></i>
+                                <p data-i18n="initialPackages">No hay recomendaciones de paquetes actualmente.</p>
+                            </div>
+                        </div>
+                    </section>
                 </div>
-            </section>
+            </div>
 
-            <!-- Live Monitor -->
-            <section class="card col-span-3">
-                <h2><i class="fa-solid fa-chart-line header-icon icon-info"></i> <span data-i18n="liveMonitor">Monitoreo en Vivo</span></h2>
-                <div class="live-grid">
-                    <div class="live-item">
-                        <h3><i class="fa-solid fa-microchip"></i> <span data-i18n="cpu">CPU</span></h3>
-                        <div class="live-value-wrap">
-                            <span id="live-cpu" class="live-value">0%</span>
-                            <div class="progress-bar-container"><div id="live-cpu-bar" class="progress-bar" style="width: 0%"></div></div>
+            <!-- TAB: En vivo -->
+            <div class="tab-panel" data-tab-panel="envivo">
+                <section class="card col-span-3">
+                    <div class="section-heading">
+                        <h2><i class="fa-solid fa-chart-line header-icon icon-info"></i> <span data-i18n="liveMonitor">Monitoreo en Vivo</span></h2>
+                        <button id="pause-live-btn" class="btn btn-outline btn-sm" aria-pressed="false">
+                            <i class="fa-solid fa-pause"></i> <span data-i18n="pauseLive">Pausar</span>
+                        </button>
+                    </div>
+                    <div class="live-grid">
+                        <div class="live-item">
+                            <h3><i class="fa-solid fa-microchip"></i> <span data-i18n="cpu">CPU</span></h3>
+                            <div class="live-value-wrap">
+                                <span id="live-cpu" class="live-value">0%</span>
+                                <div class="progress-bar-container"><div id="live-cpu-bar" class="progress-bar" style="width: 0%"></div></div>
+                            </div>
+                            <canvas id="cpu-chart" class="live-canvas" width="360" height="56"></canvas>
                         </div>
-                        <canvas id="cpu-chart" class="live-canvas" width="360" height="56"></canvas>
-                    </div>
-                    <div class="live-item">
-                        <h3><i class="fa-solid fa-memory"></i> <span data-i18n="memory">Memoria RAM</span></h3>
-                        <div class="live-value-wrap">
-                            <span id="live-ram" class="live-value">0%</span>
-                            <div class="progress-bar-container"><div id="live-ram-bar" class="progress-bar" style="width: 0%"></div></div>
+                        <div class="live-item">
+                            <h3><i class="fa-solid fa-memory"></i> <span data-i18n="memory">Memoria RAM</span></h3>
+                            <div class="live-value-wrap">
+                                <span id="live-ram" class="live-value">0%</span>
+                                <div class="progress-bar-container"><div id="live-ram-bar" class="progress-bar" style="width: 0%"></div></div>
+                            </div>
+                            <canvas id="ram-chart" class="live-canvas" width="360" height="56"></canvas>
                         </div>
-                        <canvas id="ram-chart" class="live-canvas" width="360" height="56"></canvas>
-                    </div>
-                    <div class="live-item">
-                        <h3><i class="fa-solid fa-hard-drive"></i> <span data-i18n="disk">Disco</span></h3>
-                        <div class="live-value-wrap">
-                            <span id="live-disk" class="live-value">0%</span>
-                            <div class="progress-bar-container"><div id="live-disk-bar" class="progress-bar" style="width: 0%"></div></div>
+                        <div class="live-item">
+                            <h3><i class="fa-solid fa-hard-drive"></i> <span data-i18n="disk">Disco</span></h3>
+                            <div class="live-value-wrap">
+                                <span id="live-disk" class="live-value">0%</span>
+                                <div class="progress-bar-container"><div id="live-disk-bar" class="progress-bar" style="width: 0%"></div></div>
+                            </div>
+                            <p class="live-speed"><span class="speed-label"><i class="fa-solid fa-arrow-up" style="color: var(--danger);"></i> <span data-i18n="writeSpeed">Escritura</span></span> <strong id="live-write">0 B/s</strong> · <span class="speed-label"><i class="fa-solid fa-arrow-down" style="color: var(--success);"></i> <span data-i18n="readSpeed">Lectura</span></span> <strong id="live-read">0 B/s</strong></p>
                         </div>
-                        <p class="live-speed"><span class="speed-label"><i class="fa-solid fa-arrow-up" style="color: var(--danger);"></i> <span data-i18n="writeSpeed">Escritura</span></span> <strong id="live-write">0 B/s</strong> · <span class="speed-label"><i class="fa-solid fa-arrow-down" style="color: var(--success);"></i> <span data-i18n="readSpeed">Lectura</span></span> <strong id="live-read">0 B/s</strong></p>
                     </div>
-                </div>
-                <div class="process-grid">
-                    <div class="process-panel">
-                        <h4><i class="fa-solid fa-fire" style="color: var(--warning);"></i> <span data-i18n="topCpu">Procesos por CPU</span></h4>
-                        <ul id="proc-cpu" class="process-list"></ul>
+                    <div class="process-grid">
+                        <div class="process-panel">
+                            <h4><i class="fa-solid fa-fire" style="color: var(--warning);"></i> <span data-i18n="topCpu">Procesos por CPU</span></h4>
+                            <ul id="proc-cpu" class="process-list"></ul>
+                        </div>
+                        <div class="process-panel">
+                            <h4><i class="fa-solid fa-memory"></i> <span data-i18n="topMemory">Procesos por Memoria</span></h4>
+                            <ul id="proc-mem" class="process-list"></ul>
+                        </div>
                     </div>
-                    <div class="process-panel">
-                        <h4><i class="fa-solid fa-memory"></i> <span data-i18n="topMemory">Procesos por Memoria</span></h4>
-                        <ul id="proc-mem" class="process-list"></ul>
-                    </div>
-                </div>
-            </section>
+                </section>
+            </div>
 
-            <!-- Disks & Storage -->
-            <section class="card col-span-3">
-                <h2><i class="fa-solid fa-hard-drive header-icon icon-info"></i> <span data-i18n="disks">Discos y Almacenamiento</span></h2>
-                <div class="disk-split">
-                    <div id="disks-list" class="flex-column gap-md">
+            <!-- TAB: Almacenamiento -->
+            <div class="tab-panel" data-tab-panel="almacenamiento">
+                <section class="card col-span-3">
+                    <h2><i class="fa-solid fa-hard-drive header-icon icon-info"></i> <span data-i18n="disks">Discos y Almacenamiento</span></h2>
+                    <div class="disk-split">
+                        <div id="disks-list" class="flex-column gap-md">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-hard-drive"></i>
+                                <p data-i18n="initialDisk">Analiza el sistema para ver los discos.</p>
+                            </div>
+                        </div>
+                        <div id="fs-usage" class="fs-usage"></div>
+                    </div>
+                </section>
+
+                <section class="card col-span-3">
+                    <div class="section-heading">
+                        <h2><i class="fa-solid fa-heart-pulse header-icon icon-info"></i> <span data-i18n="smartTitle">S.M.A.R.T. y Salud del Disco</span></h2>
+                        <button id="smart-refresh-btn" class="btn btn-outline btn-sm"><i class="fa-solid fa-rotate"></i> <span data-i18n="refresh">Actualizar</span></button>
+                    </div>
+                    <p class="section-note" data-i18n="smartNote">Lectura informativa vía smartctl (solo lectura). Si no hay permisos, se muestra el comando sugerido.</p>
+                    <div id="smart-list" class="flex-column gap-md">
+                        <div class="empty-state"><i class="fa-solid fa-heart-pulse"></i><p data-i18n="initialSmart">Analiza el sistema para ver el estado S.M.A.R.T.</p></div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- TAB: Seguridad -->
+            <div class="tab-panel" data-tab-panel="seguridad">
+                <section class="card col-span-3">
+                    <h2><i class="fa-solid fa-shield-halved header-icon icon-info"></i> <span data-i18n="securityTitle">Seguridad y Red</span></h2>
+                    <div class="security-grid">
+                        <div class="sub-panel">
+                            <h3><i class="fa-solid fa-fire"></i> <span data-i18n="firewallTitle">Firewall</span></h3>
+                            <p id="firewall-status" class="stat-value">-</p>
+                            <p id="firewall-detail" class="issue-desc">-</p>
+                            <div class="inline-actions">
+                                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="sudo systemctl status nftables --no-pager"><i class="fa-solid fa-copy"></i> <span data-i18n="copy">Copiar Comando</span></button>
+                                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="sudo ufw status verbose"><i class="fa-solid fa-copy"></i> ufw</button>
+                            </div>
+                        </div>
+                        <div class="sub-panel">
+                            <h3><i class="fa-solid fa-rotate"></i> <span data-i18n="updatesTitle">Actualizaciones</span></h3>
+                            <p id="updates-status" class="stat-value">-</p>
+                            <p id="updates-detail" class="issue-desc">-</p>
+                            <div class="inline-actions">
+                                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="sudo pacman -Syu"><i class="fa-solid fa-copy"></i> pacman -Syu</button>
+                                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="arch-audit"><i class="fa-solid fa-copy"></i> arch-audit</button>
+                            </div>
+                        </div>
+                        <div class="sub-panel">
+                            <h3><i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="failedUnitsTitle">Unidades fallidas</span></h3>
+                            <p id="failed-units-status" class="stat-value">-</p>
+                            <div id="failed-units-list" class="mini-list"></div>
+                            <div class="inline-actions">
+                                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="systemctl --failed --no-pager"><i class="fa-solid fa-copy"></i> systemctl --failed</button>
+                            </div>
+                        </div>
+                        <div class="sub-panel">
+                            <h3><i class="fa-solid fa-network-wired"></i> <span data-i18n="dnsTitle">DNS / Red</span></h3>
+                            <p id="dns-status" class="stat-value">-</p>
+                            <p id="dns-detail" class="issue-desc">-</p>
+                            <div class="inline-actions">
+                                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="resolvectl status"><i class="fa-solid fa-copy"></i> resolvectl</button>
+                                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="curl -s https://1.1.1.1/cdn-cgi/trace"><i class="fa-solid fa-copy"></i> test DNS</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="card col-span-3">
+                    <div class="section-heading">
+                        <h2><i class="fa-solid fa-door-open header-icon icon-info"></i> <span data-i18n="portsTitle">Puertos en escucha</span></h2>
+                        <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="ss -tulnp"><i class="fa-solid fa-copy"></i> ss -tulnp</button>
+                    </div>
+                    <p class="section-note" data-i18n="portsNote">Lista de sockets en escucha (local). Revisa exposición en 0.0.0.0/::.</p>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th data-i18n="thProto">Proto</th>
+                                    <th data-i18n="thAddress">Dirección local</th>
+                                    <th data-i18n="thPort">Puerto</th>
+                                    <th data-i18n="thProcess">Proceso</th>
+                                    <th data-i18n="thExposure">Exposición</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ports-table-body">
+                                <tr><td colspan="5" class="muted-cell" data-i18n="initialPorts">Analiza el sistema para ver puertos en escucha.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- TAB: Rendimiento -->
+            <div class="tab-panel" data-tab-panel="rendimiento">
+                <div class="grid-two">
+                    <section class="card">
+                        <h2><i class="fa-solid fa-bolt header-icon icon-info"></i> <span data-i18n="powerProfileTitle">Perfil de energía</span></h2>
+                        <p class="section-note" data-i18n="powerProfileNote">Sugerencia basada en estado actual. Los cambios se aplican con comandos (no desde el navegador).</p>
+                        <div id="power-profile-current" class="stat-value">-</div>
+                        <div class="inline-actions" style="margin: 0.75rem 0;">
+                            <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="powerprofilesctl set power-saver"><i class="fa-solid fa-leaf"></i> <span data-i18n="ppSaver">Ahorro</span></button>
+                            <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="powerprofilesctl set balanced"><i class="fa-solid fa-scale-balanced"></i> <span data-i18n="ppBalanced">Balanceado</span></button>
+                            <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="powerprofilesctl set performance"><i class="fa-solid fa-rocket"></i> <span data-i18n="ppPerf">Rendimiento</span></button>
+                        </div>
+                        <div class="inline-actions">
+                            <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="powerprofilesctl get"><i class="fa-solid fa-copy"></i> powerprofilesctl get</button>
+                            <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="cpupower frequency-info"><i class="fa-solid fa-copy"></i> cpupower</button>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <h2><i class="fa-solid fa-battery-half header-icon icon-warn"></i> <span data-i18n="chargeLimitTitle">Límite de carga (batería)</span></h2>
+                        <p class="section-note" data-i18n="chargeLimitNote">Limitar la carga al 60-80% reduce el desgaste (tu reporte muestra 39.27% de desgaste).</p>
+                        <div class="slider-row">
+                            <input id="charge-limit-slider" type="range" min="60" max="100" value="80" />
+                            <span id="charge-limit-value" class="live-value" style="font-size:1rem; min-width:3rem;">80%</span>
+                        </div>
+                        <p id="charge-limit-current" class="issue-desc">-</p>
+                        <code id="charge-limit-cmd" class="terminal-box" style="margin-top:0.75rem;">echo 80 | sudo tee /sys/class/power_supply/BAT0/charge_control_end_threshold</code>
+                        <div class="inline-actions" style="margin-top:0.75rem;">
+                            <button id="copy-charge-limit-btn" class="btn btn-outline btn-sm copy-action-btn" data-cmd="echo 80 | sudo tee /sys/class/power_supply/BAT0/charge_control_end_threshold"><i class="fa-solid fa-copy"></i> <span data-i18n="copy">Copiar Comando</span></button>
+                        </div>
+                    </section>
+                </div>
+
+                <div class="grid-two" style="margin-top:1rem;">
+                    <section class="card">
+                        <h2><i class="fa-solid fa-memory header-icon icon-info"></i> <span data-i18n="memAdvisorTitle">Memoria y Swap</span></h2>
+                        <p class="section-note" data-i18n="memAdvisorNote">Recomendaciones basadas en el uso actual (sin ejecutar nada).</p>
+                        <div id="mem-advisor" class="flex-column gap-md">
+                            <div class="empty-state"><i class="fa-solid fa-memory"></i><p data-i18n="initialMemAdvisor">Analiza el sistema para ver recomendaciones.</p></div>
+                        </div>
+                    </section>
+
+                    <section class="card">
+                        <div class="section-heading">
+                            <h2><i class="fa-solid fa-stopwatch header-icon icon-info"></i> <span data-i18n="bootTitle">Arranque (systemd-analyze)</span></h2>
+                            <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="systemd-analyze blame | head -n 15"><i class="fa-solid fa-copy"></i> blame</button>
+                        </div>
+                        <p id="boot-time" class="stat-value">-</p>
+                        <div id="boot-blame-list" class="mini-list"></div>
+                    </section>
+                </div>
+            </div>
+
+            <!-- TAB: Diagnóstico y Limpieza -->
+            <div class="tab-panel" data-tab-panel="diagnostico">
+                <section class="card col-span-3">
+                    <div class="section-heading">
+                        <h2><i class="fa-solid fa-broom header-icon icon-info"></i> <span data-i18n="maintenance">Mantenimiento y Limpieza</span></h2>
+                        <div class="inline-actions">
+                            <button id="cleanup-btn" class="btn btn-primary btn-sm">
+                                <i class="fa-solid fa-terminal"></i> <span data-i18n="cleanupAction">Ejecutar Limpieza</span>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="section-note" data-i18n="maintenanceNote">Acciones manuales para liberar caché y conservar el sistema ágil. No se ejecuta nada automáticamente.</p>
+                    <div id="cleanup-list" class="flex-column gap-md">
                         <div class="empty-state">
-                            <i class="fa-solid fa-hard-drive"></i>
-                            <p data-i18n="initialDisk">Analiza el sistema para ver los discos.</p>
+                            <i class="fa-solid fa-broom"></i>
+                            <p data-i18n="initialCleanup">Analiza el sistema para revisar cachés y archivos residuales.</p>
                         </div>
                     </div>
-                    <div id="fs-usage" class="fs-usage"></div>
-                </div>
-            </section>
+                </section>
 
-            <!-- Issues & Diagnostics -->
-            <section class="card col-span-2">
-                <h2><i class="fa-solid fa-triangle-exclamation header-icon icon-warn"></i> <span data-i18n="diagnostics">Diagnósticos e Incidencias</span></h2>
-                <div id="issues-list" class="flex-column gap-md">
-                    <div class="empty-state">
-                        <i class="fa-solid fa-circle-check"></i>
-                        <p data-i18n="initialIssues">No se han encontrado problemas. Haz un escaneo para analizar tu sistema.</p>
-                    </div>
-                </div>
-            </section>
+                <div class="grid-two" style="margin-top:1rem;">
+                    <section class="card">
+                        <h2><i class="fa-solid fa-file-export header-icon icon-info"></i> <span data-i18n="exportTitle">Exportar paquetes</span></h2>
+                        <p class="section-note" data-i18n="exportNote">Descarga listados de paquetes (solo lectura, generado en el navegador).</p>
+                        <div class="inline-actions">
+                            <button id="export-explicit-btn" class="btn btn-outline btn-sm"><i class="fa-solid fa-download"></i> pkglist-qqe.txt</button>
+                            <button id="export-aur-btn" class="btn btn-outline btn-sm"><i class="fa-solid fa-download"></i> aurlist-qqm.txt</button>
+                        </div>
+                        <p id="export-status" class="issue-desc" style="margin-top:0.75rem;"></p>
+                    </section>
 
-            <!-- Packages / AUR recommendations -->
-            <section class="card">
-                <div class="section-heading">
-                    <h2><i class="fa-solid fa-cubes-stacked header-icon icon-info"></i> <span data-i18n="packages">Paquetes Recomendados</span></h2>
-                    <button id="install-recommendations-btn" class="btn btn-primary btn-sm" disabled>
-                        <i class="fa-solid fa-terminal"></i> <span data-i18n="install">Instalar</span>
-                    </button>
+                    <section class="card">
+                        <h2><i class="fa-solid fa-box-archive header-icon icon-info"></i> <span data-i18n="orphansTitle">Paquetes huérfanos</span></h2>
+                        <p class="section-note" data-i18n="orphansNote">Dependencias instaladas que ya no son requeridas (pacman -Qdtq).</p>
+                        <div id="orphans-list" class="mini-list"></div>
+                        <div class="inline-actions" style="margin-top:0.75rem;">
+                            <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="pacman -Qdtq"><i class="fa-solid fa-copy"></i> pacman -Qdtq</button>
+                        </div>
+                    </section>
                 </div>
-                <div id="recs-list" class="flex-column gap-md">
-                    <div class="empty-state">
-                        <i class="fa-solid fa-box-open"></i>
-                        <p data-i18n="initialPackages">No hay recomendaciones de paquetes actualmente.</p>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Cache and residual files cleanup -->
-            <section class="card col-span-3">
-                <div class="section-heading">
-                    <h2><i class="fa-solid fa-broom header-icon icon-info"></i> <span data-i18n="maintenance">Mantenimiento y Limpieza</span></h2>
-                    <button id="cleanup-btn" class="btn btn-primary btn-sm">
-                        <i class="fa-solid fa-terminal"></i> <span data-i18n="cleanupAction">Ejecutar Limpieza</span>
-                    </button>
-                </div>
-                <p class="section-note" data-i18n="maintenanceNote">Acciones manuales para liberar caché y conservar el sistema ágil. No se ejecuta nada automáticamente.</p>
-                <div id="cleanup-list" class="flex-column gap-md">
-                    <div class="empty-state">
-                        <i class="fa-solid fa-broom"></i>
-                        <p data-i18n="initialCleanup">Analiza el sistema para revisar cachés y archivos residuales.</p>
-                    </div>
-                </div>
-            </section>
+            </div>
 
         </main>
     </div>
@@ -238,6 +420,6 @@
         </div>
     </div>
 
-    <script src="/static/app.js?v=13"></script>
+    <script src="/static/app.js?v=14"></script>
 </body>
 </html>

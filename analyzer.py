@@ -784,6 +784,227 @@ def select_group_suggestions(package_status, desktop_environment=None):
     return suppressed
 
 
+def get_firewall_status():
+    # Best-effort, read-only.
+    ufw = shutil.which("ufw")
+    nft = shutil.which("nft")
+    firewalld = shutil.which("firewall-cmd")
+    status = {"name": "none", "active": False, "detail": "No firewall tool detected"}
+    if ufw:
+        out, code = run_cmd("ufw status 2>/dev/null | head -n 2", timeout=4)
+        active = "Status: active" in out
+        status = {"name": "ufw", "active": active, "detail": out.replace("\n", " ") or "ufw installed"}
+        return status
+    if firewalld:
+        out, code = run_cmd("firewall-cmd --state 2>/dev/null", timeout=4)
+        status = {"name": "firewalld", "active": out.strip() == "running", "detail": out.strip() or "firewalld"}
+        return status
+    if nft:
+        out, code = run_cmd("systemctl is-active nftables 2>/dev/null", timeout=4)
+        active = out.strip() == "active"
+        status = {"name": "nftables", "active": active, "detail": f"nftables service: {out.strip() or 'unknown'}"}
+        return status
+    return status
+
+
+def get_listening_ports(limit=30):
+    ports = []
+    # ss is common; try without sudo.
+    out, code = run_cmd("ss -tulnpH 2>/dev/null", timeout=6)
+    if code != 0 or not out:
+        out, code = run_cmd("ss -tulnH 2>/dev/null", timeout=6)
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 5:
+            continue
+        proto = parts[0]
+        local = parts[4] if len(parts) > 4 else ""
+        # local like 0.0.0.0:22 or [::]:22 or 127.0.0.1:631 or *:22
+        port = local.rsplit(":", 1)[-1] if ":" in local else ""
+        addr = local.rsplit(":", 1)[0] if ":" in local else local
+        proc = ""
+        if "users:" in line:
+            # users:(("sshd",pid=...,fd=...))
+            try:
+                proc = line.split("users:(")[1].split('"')[1]
+            except Exception:
+                proc = ""
+        exposure = "local"
+        if addr in ("0.0.0.0", "*", "[::]", "::"):
+            exposure = "public"
+        elif addr.startswith("127.") or addr == "::1" or addr == "[::1]":
+            exposure = "local"
+        else:
+            exposure = "network"
+        ports.append({"proto": proto, "address": addr, "port": port, "process": proc or "-", "exposure": exposure})
+        if len(ports) >= limit:
+            break
+    return ports
+
+
+def get_dns_info():
+    info = {"resolver": "unknown", "servers": [], "raw": ""}
+    out, code = run_cmd("resolvectl status 2>/dev/null | sed -n '1,40p'", timeout=4)
+    if code == 0 and out:
+        info["raw"] = out[:800]
+        servers = []
+        for line in out.splitlines():
+            line = line.strip()
+            if "DNS Servers:" in line or "Current DNS Server:" in line:
+                val = line.split(":", 1)[1].strip()
+                if val:
+                    servers.extend([v for v in val.split() if v])
+        info["servers"] = list(dict.fromkeys(servers))[:6]
+        if info["servers"]:
+            info["resolver"] = info["servers"][0]
+        return info
+    # fallback
+    try:
+        with open('/etc/resolv.conf') as f:
+            for line in f:
+                line=line.strip()
+                if line.startswith('nameserver'):
+                    info["servers"].append(line.split()[1])
+        if info["servers"]:
+            info["resolver"] = info["servers"][0]
+    except Exception:
+        pass
+    return info
+
+
+def get_failed_units():
+    out, _ = run_cmd("systemctl --failed --no-legend --plain 2>/dev/null", timeout=6)
+    units = []
+    for line in out.splitlines():
+        parts = line.split()
+        if parts:
+            units.append(parts[0])
+    return units[:15]
+
+
+def get_boot_info():
+    info = {"total": "", "blame": []}
+    out, code = run_cmd("systemd-analyze 2>/dev/null | head -n 2", timeout=6)
+    if code == 0:
+        info["total"] = out.splitlines()[0].strip()
+    blame, _ = run_cmd("systemd-analyze blame --no-pager 2>/dev/null | head -n 10", timeout=8)
+    for line in blame.splitlines():
+        line=line.strip()
+        if not line:
+            continue
+        parts = line.split(None, 1)
+        if len(parts) == 2:
+            info["blame"].append({"time": parts[0], "unit": parts[1]})
+    return info
+
+
+def get_charge_limit():
+    # common paths
+    for bat in ("BAT0","BAT1","BATT"):
+        p = f"/sys/class/power_supply/{bat}/charge_control_end_threshold"
+        if os.path.exists(p):
+            try:
+                val = open(p).read().strip()
+                return {"supported": True, "value": int(val) if val.isdigit() else val, "path": p, "battery": bat}
+            except Exception:
+                return {"supported": True, "value": None, "path": p, "battery": bat}
+    return {"supported": False, "value": None, "path": "", "battery": ""}
+
+
+def get_smart_info():
+    disks = []
+    lsblk, code = run_cmd("lsblk -d -n -o NAME,TYPE,MODEL 2>/dev/null", timeout=6)
+    for line in lsblk.splitlines():
+        parts = line.split(None, 2)
+        if len(parts) < 2:
+            continue
+        name, dtype = parts[0], parts[1]
+        if dtype != "disk":
+            continue
+        model = parts[2].strip() if len(parts) > 2 else name
+        dev = f"/dev/{name}"
+        info = {"name": name, "model": model, "device": dev, "health": "N/D", "temperature": None, "power_on_hours": None, "reallocated_sectors": None, "wear": None, "note": ""}
+        out, rc = run_cmd(f"smartctl -H -A {shlex.quote(dev)} 2>/dev/null", timeout=10)
+        if rc != 0 or not out.strip():
+            info["note"] = f"Requiere permisos: sudo smartctl -a {dev}"
+            disks.append(info)
+            continue
+        for l in out.splitlines():
+            if "SMART overall-health" in l:
+                info["health"] = l.split(":")[-1].strip()
+            if "Temperature_Celsius" in l or "Airflow_Temperature_Cel" in l or "Temperature:" in l:
+                nums = [x for x in l.replace('°C','').split() if x.isdigit()]
+                if nums and info["temperature"] is None:
+                    info["temperature"] = nums[-1]
+            if "Power_On_Hours" in l:
+                nums = [x for x in l.split() if x.isdigit()]
+                if nums:
+                    info["power_on_hours"] = nums[-1]
+            if "Reallocated_Sector_Ct" in l:
+                nums = [x for x in l.split() if x.isdigit()]
+                if nums:
+                    info["reallocated_sectors"] = nums[-1]
+            if "Percentage Used" in l:
+                # NVMe
+                for x in l.split():
+                    if x.endswith('%'):
+                        info["wear"] = x.replace('%','')
+            if "Wear_Leveling_Count" in l:
+                nums = [x for x in l.split() if x.isdigit()]
+                if nums:
+                    # heuristic: higher raw value often means remaining; keep raw
+                    info["wear"] = nums[-1]
+        disks.append(info)
+    return disks
+
+
+def get_orphans_list():
+    if not shutil.which("pacman"):
+        return []
+    out, _ = run_cmd("pacman -Qdtq 2>/dev/null", timeout=8)
+    return [l.strip() for l in out.splitlines() if l.strip()][:100]
+
+
+def get_updates_summary(package_manager):
+    summary = {"pending": None, "tool": "", "detail": "No disponible"}
+    if package_manager == "pacman":
+        if shutil.which("checkupdates"):
+            out, code = run_cmd("checkupdates 2>/dev/null | wc -l", timeout=20)
+            if code == 0 and out.strip().isdigit():
+                summary = {"pending": int(out.strip()), "tool": "checkupdates", "detail": "Paquetes pendientes (checkupdates)"}
+                return summary
+        out, code = run_cmd("pacman -Qu 2>/dev/null | wc -l", timeout=15)
+        if code == 0 and out.strip().isdigit():
+            summary = {"pending": int(out.strip()), "tool": "pacman -Qu", "detail": "Paquetes pendientes (pacman -Qu)"}
+            return summary
+    return summary
+
+
+def get_package_exports(package_manager):
+    exports = {"explicit": [], "aur_foreign": []}
+    if package_manager == "pacman":
+        out, _ = run_cmd("pacman -Qqe 2>/dev/null", timeout=10)
+        exports["explicit"] = [l.strip() for l in out.splitlines() if l.strip()]
+        out2, _ = run_cmd("pacman -Qqm 2>/dev/null", timeout=10)
+        exports["aur_foreign"] = [l.strip() for l in out2.splitlines() if l.strip()]
+    return exports
+
+
+def get_zram_info():
+    info = {"active": False, "detail": "", "swappiness": None}
+    out, _ = run_cmd("swapon --show --noheadings --raw 2>/dev/null", timeout=4)
+    if "zram" in out.lower():
+        info["active"] = True
+        info["detail"] = out.splitlines()[0].strip()[:200]
+    else:
+        # also check /sys/block/zram0
+        info["active"] = os.path.exists('/sys/block/zram0')
+    sw, _ = run_cmd("cat /proc/sys/vm/swappiness 2>/dev/null", timeout=2)
+    if sw.strip().isdigit():
+        info["swappiness"] = int(sw.strip())
+    return info
+
+
 def perform_scan():
     cpu = get_cpu_info()
     gpus = get_gpu_info()
@@ -989,11 +1210,36 @@ def perform_scan():
             "install_cmd": f"yay -S {pkg}" if loc == "aur" else package_command(package_manager, "install", [pkg])
         })
 
+    mem_info = get_ram_info()
+    failed_units_list = get_failed_units()
+    security = {
+        "firewall": get_firewall_status(),
+        "ports": get_listening_ports(),
+        "dns": get_dns_info(),
+        "failed_units": failed_units_list,
+        "updates": get_updates_summary(package_manager),
+    }
+    performance = {
+        "boot": get_boot_info(),
+        "charge_limit": get_charge_limit(),
+        "zram": get_zram_info(),
+        "swappiness": None,
+    }
+    sw, _ = run_cmd("cat /proc/sys/vm/swappiness 2>/dev/null", timeout=2)
+    if sw.strip().isdigit():
+        performance["swappiness"] = int(sw.strip())
+
+    storage_extra = {
+        "smart": get_smart_info(),
+        "orphans": get_orphans_list(),
+    }
+    exports = get_package_exports(package_manager)
+
     return {
         "cpu": cpu,
         "gpus": gpus,
         "battery": battery,
-        "memory": get_ram_info(),
+        "memory": mem_info,
         "disks": get_disk_info(),
         "filesystems": get_filesystem_usage(),
         "system": {
@@ -1005,5 +1251,9 @@ def perform_scan():
         "packages": package_status,
         "issues": issues,
         "cleanup": cleanup_recommendations,
-        "recommendations": recommendations
+        "recommendations": recommendations,
+        "security": security,
+        "performance": performance,
+        "storage_extra": storage_extra,
+        "exports": exports,
     }

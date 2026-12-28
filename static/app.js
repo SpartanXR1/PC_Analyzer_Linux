@@ -8,13 +8,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const terminalModal = document.getElementById("terminal-modal");
     const terminalBodyEl = document.getElementById("terminal-body");
     const closeTerminalBtn = document.getElementById("close-terminal-modal");
+    const pauseLiveBtn = document.getElementById("pause-live-btn");
     let currentLanguage = localStorage.getItem("laptop-analyzer-language") || "es";
+    let livePaused = false;
+
+    // Tabs
+    const tabButtons = Array.from(document.querySelectorAll(".tab-btn[data-tab]"));
+    const tabPanels = Array.from(document.querySelectorAll(".tab-panel[data-tab-panel]"));
+    function activateTab(tabName) {
+        tabButtons.forEach(btn => btn.classList.toggle("active", btn.dataset.tab === tabName));
+        tabPanels.forEach(panel => panel.classList.toggle("active", panel.dataset.tabPanel === tabName));
+        localStorage.setItem("pc-analyzer-tab", tabName);
+    }
+    tabButtons.forEach(btn => btn.addEventListener("click", () => activateTab(btn.dataset.tab)));
+    activateTab(localStorage.getItem("pc-analyzer-tab") || "resumen");
 
     // Per-process token injected by the server. A custom header cannot be sent
     // cross-origin without a preflight, so this blocks other pages and DNS
     // rebinding from driving the API (which can run shell commands).
     const API_TOKEN = (document.querySelector('meta[name="pc-analyzer-token"]') || {}).content || "";
     const TOKEN_HEADER = "X-PC-Analyzer-Token";
+    const APP_VERSION = (document.querySelector('meta[name="pc-analyzer-version"]') || {}).content || "";
 
     function apiFetch(path, options) {
         const opts = Object.assign({}, options || {});
@@ -57,7 +71,21 @@ document.addEventListener("DOMContentLoaded", () => {
             liveMonitor: "Monitoreo en Vivo", disk: "Disco", readSpeed: "Lectura", writeSpeed: "Escritura",
             topCpu: "Procesos por CPU", topMemory: "Procesos por Memoria",
             disks: "Discos y Almacenamiento", initialDisk: "Analiza el sistema para ver los discos.",
-            diskHealth: "Salud", noHealth: "N/D", usedLabel: "usado"
+            diskHealth: "Salud", noHealth: "N/D", usedLabel: "usado",
+            tabResumen: "Resumen", tabLive: "En vivo", tabStorage: "Almacenamiento", tabSecurity: "Seguridad", tabPerformance: "Rendimiento", tabMaintenance: "Diagnóstico y Limpieza",
+            pauseLive: "Pausar", resumeLive: "Reanudar",
+            smartTitle: "S.M.A.R.T. y Salud del Disco", smartNote: "Lectura informativa (solo lectura). Si no hay permisos, se muestra el comando sugerido.", initialSmart: "Analiza el sistema para ver el estado S.M.A.R.T.", refresh: "Actualizar",
+            securityTitle: "Seguridad y Red", firewallTitle: "Firewall", updatesTitle: "Actualizaciones", failedUnitsTitle: "Unidades fallidas", dnsTitle: "DNS / Red",
+            portsTitle: "Puertos en escucha", portsNote: "Lista de sockets en escucha (local). Revisa exposición en 0.0.0.0/::.",
+            thProto: "Proto", thAddress: "Dirección local", thPort: "Puerto", thProcess: "Proceso", thExposure: "Exposición", initialPorts: "Analiza el sistema para ver puertos en escucha.",
+            powerProfileTitle: "Perfil de energía", powerProfileNote: "Sugerencia basada en estado actual. Los cambios se aplican con comandos (no desde el navegador).",
+            ppSaver: "Ahorro", ppBalanced: "Balanceado", ppPerf: "Rendimiento",
+            chargeLimitTitle: "Límite de carga (batería)", chargeLimitNote: "Limitar la carga al 60-80% reduce el desgaste (tu reporte muestra 39.27% de desgaste).",
+            memAdvisorTitle: "Memoria y Swap", memAdvisorNote: "Recomendaciones basadas en el uso actual (sin ejecutar nada).", initialMemAdvisor: "Analiza el sistema para ver recomendaciones.",
+            bootTitle: "Arranque (systemd-analyze)",
+            exportTitle: "Exportar paquetes", exportNote: "Descarga listados de paquetes (solo lectura, generado en el navegador).",
+            orphansTitle: "Paquetes huérfanos", orphansNote: "Dependencias instaladas que ya no son requeridas (pacman -Qdtq).",
+            noData: "Sin datos disponibles.", noFailedUnits: "Sin unidades fallidas."
         },
         en: {
             scan: "Scan System", scanning: "Scanning...", shutdown: "Shutdown", hardware: "Hardware and Current Status",
@@ -82,7 +110,21 @@ document.addEventListener("DOMContentLoaded", () => {
             liveMonitor: "Live Monitor", disk: "Disk", readSpeed: "Read", writeSpeed: "Write",
             topCpu: "Top CPU processes", topMemory: "Top memory processes",
             disks: "Disks and Storage", initialDisk: "Scan the system to see the disks.",
-            diskHealth: "Health", noHealth: "N/D", usedLabel: "used"
+            diskHealth: "Health", noHealth: "N/D", usedLabel: "used",
+            tabResumen: "Overview", tabLive: "Live", tabStorage: "Storage", tabSecurity: "Security", tabPerformance: "Performance", tabMaintenance: "Diagnostics & Cleanup",
+            pauseLive: "Pause", resumeLive: "Resume",
+            smartTitle: "S.M.A.R.T. & Disk Health", smartNote: "Read-only information. If permissions are missing, a suggested command is shown.", initialSmart: "Scan the system to see S.M.A.R.T. status.", refresh: "Refresh",
+            securityTitle: "Security & Network", firewallTitle: "Firewall", updatesTitle: "Updates", failedUnitsTitle: "Failed units", dnsTitle: "DNS / Network",
+            portsTitle: "Listening ports", portsNote: "Local listening sockets. Review exposure on 0.0.0.0/::.",
+            thProto: "Proto", thAddress: "Local address", thPort: "Port", thProcess: "Process", thExposure: "Exposure", initialPorts: "Scan the system to see listening ports.",
+            powerProfileTitle: "Power profile", powerProfileNote: "Suggestion based on current state. Changes are applied via commands (not from the browser).",
+            ppSaver: "Power saver", ppBalanced: "Balanced", ppPerf: "Performance",
+            chargeLimitTitle: "Battery charge limit", chargeLimitNote: "Limiting charge to 60-80% reduces wear (your report shows 39.27% wear).",
+            memAdvisorTitle: "Memory & Swap", memAdvisorNote: "Recommendations based on current usage (no automatic changes).", initialMemAdvisor: "Scan the system to see recommendations.",
+            bootTitle: "Boot (systemd-analyze)",
+            exportTitle: "Export packages", exportNote: "Download package lists (read-only, generated in the browser).",
+            orphansTitle: "Orphaned packages", orphansNote: "Installed dependencies no longer required (pacman -Qdtq).",
+            noData: "No data available.", noFailedUnits: "No failed units."
         }
     };
 
@@ -114,6 +156,7 @@ document.addEventListener("DOMContentLoaded", () => {
         document.getElementById("diagnostic-modal-title").textContent = t("detail");
         document.getElementById("diagnostic-solution-label").textContent = t("solution");
         document.getElementById("diagnostic-command-label").textContent = t("command");
+        if (typeof syncPauseLiveButton === "function") syncPauseLiveButton();
     }
 
     function localizeIssue(issue) {
@@ -169,6 +212,235 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
+
+    function setText(id, value) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+    }
+
+    function renderSecurity(data) {
+        const sec = data.security || {};
+        const fw = sec.firewall || {};
+        setText('firewall-status', fw.name ? `${fw.name}: ${fw.active ? 'active' : 'inactive'}` : t('noData'));
+        setText('firewall-detail', fw.detail || '-');
+
+        const upd = sec.updates || {};
+        if (upd.pending === null || upd.pending === undefined) {
+            setText('updates-status', t('noData'));
+            setText('updates-detail', upd.detail || '-');
+        } else {
+            setText('updates-status', `${upd.pending} ${currentLanguage === 'es' ? 'pendientes' : 'pending'}`);
+            setText('updates-detail', upd.detail || '-');
+        }
+
+        const failed = sec.failed_units || [];
+        setText('failed-units-status', failed.length ? `${failed.length}` : (currentLanguage === 'es' ? '0 (OK)' : '0 (OK)'));
+        const failedList = document.getElementById('failed-units-list');
+        if (failedList) {
+            failedList.innerHTML = '';
+            if (!failed.length) {
+                failedList.innerHTML = `<div class="mini-row"><span class="muted">${esc(t('noFailedUnits'))}</span></div>`;
+            } else {
+                failed.forEach(u => {
+                    const row = document.createElement('div');
+                    row.className = 'mini-row';
+                    row.innerHTML = `<span>${esc(u)}</span><span class="muted">failed</span>`;
+                    failedList.appendChild(row);
+                });
+            }
+        }
+
+        const dns = sec.dns || {};
+        setText('dns-status', dns.resolver || t('noData'));
+        setText('dns-detail', (dns.servers && dns.servers.length) ? dns.servers.join(', ') : '-');
+
+        const portsBody = document.getElementById('ports-table-body');
+        if (portsBody) {
+            const ports = sec.ports || [];
+            portsBody.innerHTML = '';
+            if (!ports.length) {
+                portsBody.innerHTML = `<tr><td colspan="5" class="muted-cell">${esc(t('noData'))}</td></tr>`;
+            } else {
+                ports.forEach(p => {
+                    const tr = document.createElement('tr');
+                    const badge = p.exposure === 'public'
+                        ? '<span class="badge badge-high">public</span>'
+                        : (p.exposure === 'local' ? '<span class="badge badge-official">local</span>' : '<span class="badge badge-medium">network</span>');
+                    tr.innerHTML = `<td>${esc(p.proto || '')}</td><td>${esc(p.address || '')}</td><td>${esc(p.port || '')}</td><td>${esc(p.process || '-')}</td><td>${badge}</td>`;
+                    portsBody.appendChild(tr);
+                });
+            }
+        }
+    }
+
+    function renderPerformance(data) {
+        const perf = data.performance || {};
+        const boot = perf.boot || {};
+        setText('boot-time', boot.total || t('noData'));
+        const blameList = document.getElementById('boot-blame-list');
+        if (blameList) {
+            blameList.innerHTML = '';
+            const items = boot.blame || [];
+            if (!items.length) {
+                blameList.innerHTML = `<div class="mini-row"><span class="muted">${esc(t('noData'))}</span></div>`;
+            } else {
+                items.forEach(it => {
+                    const row = document.createElement('div');
+                    row.className = 'mini-row';
+                    row.innerHTML = `<span>${esc(it.unit)}</span><span class="muted">${esc(it.time)}</span>`;
+                    blameList.appendChild(row);
+                });
+            }
+        }
+
+        const limit = perf.charge_limit || {};
+        const limitText = limit.supported
+            ? (limit.value !== null && limit.value !== undefined ? `${limit.value}% (${limit.battery})` : `${t('noData')} (${limit.battery || ''})`)
+            : (currentLanguage === 'es' ? 'No soportado / no expuesto por el kernel' : 'Not supported / not exposed by kernel');
+        setText('charge-limit-current', (currentLanguage === 'es' ? 'Límite actual: ' : 'Current limit: ') + limitText);
+        const slider = document.getElementById('charge-limit-slider');
+        const sliderVal = document.getElementById('charge-limit-value');
+        const cmdBox = document.getElementById('charge-limit-cmd');
+        const copyLimitBtn = document.getElementById('copy-charge-limit-btn');
+        if (slider && sliderVal && cmdBox) {
+            const bat = limit.battery || 'BAT0';
+            const updateCmd = () => {
+                const v = slider.value;
+                sliderVal.textContent = `${v}%`;
+                const cmd = `echo ${v} | sudo tee /sys/class/power_supply/${bat}/charge_control_end_threshold`;
+                cmdBox.textContent = cmd;
+                if (copyLimitBtn) copyLimitBtn.setAttribute('data-cmd', cmd);
+            };
+            slider.oninput = updateCmd;
+            if (limit.supported && typeof limit.value === 'number') {
+                slider.value = String(limit.value);
+            }
+            updateCmd();
+        }
+
+        const mem = data.memory || {};
+        const zram = perf.zram || {};
+        const advisor = document.getElementById('mem-advisor');
+        if (advisor) {
+            advisor.innerHTML = '';
+            const rows = [];
+            if (mem.present) {
+                rows.push({
+                    title: currentLanguage === 'es' ? 'Uso de RAM' : 'RAM usage',
+                    desc: `${formatBytes(mem.used)} / ${formatBytes(mem.total)} (${mem.percent}%)`,
+                    badge: mem.percent > 85 ? 'high' : (mem.percent > 70 ? 'medium' : 'low')
+                });
+                const swapDesc = mem.swap_total > 0 ? `${formatBytes(mem.swap_used)} / ${formatBytes(mem.swap_total)} (${mem.swap_percent}%)` : (currentLanguage === 'es' ? 'Sin swap detectada' : 'No swap detected');
+                rows.push({ title: 'Swap', desc: swapDesc, badge: mem.swap_percent > 50 ? 'medium' : 'low' });
+            }
+            rows.push({
+                title: 'Zram',
+                desc: zram.active ? (zram.detail || 'active') : (currentLanguage === 'es' ? 'No detectada' : 'Not detected'),
+                badge: zram.active ? 'official' : 'low'
+            });
+            if (perf.swappiness !== null && perf.swappiness !== undefined) {
+                rows.push({ title: 'Swappiness', desc: String(perf.swappiness), badge: (perf.swappiness > 60 ? 'medium' : 'low') });
+            }
+            rows.forEach(r => {
+                const item = document.createElement('div');
+                item.className = 'issue-item';
+                item.innerHTML = `
+                    <div class="issue-content">
+                        <div class="issue-header">
+                            <span class="badge badge-${esc(r.badge)}">${esc(r.badge)}</span>
+                            <span class="issue-title">${esc(r.title)}</span>
+                        </div>
+                        <p class="issue-desc">${esc(r.desc)}</p>
+                    </div>`;
+                advisor.appendChild(item);
+            });
+            const cmd = document.createElement('div');
+            cmd.className = 'inline-actions';
+            cmd.innerHTML = `
+                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="cat /proc/sys/vm/swappiness"><i class="fa-solid fa-copy"></i> swappiness</button>
+                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="sudo sysctl vm.swappiness=10"><i class="fa-solid fa-copy"></i> set 10</button>
+                <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="sudo sync; echo 3 | sudo tee /proc/sys/vm/drop_caches"><i class="fa-solid fa-copy"></i> drop caches</button>`;
+            advisor.appendChild(cmd);
+        }
+
+        // power profile current
+        const pp = (data.packages && data.packages['power-profiles-daemon'] && data.packages['power-profiles-daemon'].installed) ? 'power-profiles-daemon' : (data.packages && data.packages['tlp'] && data.packages['tlp'].installed ? 'tlp' : 'unknown');
+        setText('power-profile-current', `${currentLanguage === 'es' ? 'Gestor detectado' : 'Detected manager'}: ${pp} · ${t('governor')}: ${ (data.cpu && data.cpu.governor) || '-' }`);
+    }
+
+    function renderStorageExtra(data) {
+        const extra = data.storage_extra || {};
+        const smartList = document.getElementById('smart-list');
+        if (smartList) {
+            const disks = extra.smart || [];
+            smartList.innerHTML = '';
+            if (!disks.length) {
+                smartList.innerHTML = `<div class="empty-state"><i class="fa-solid fa-heart-pulse"></i><p>${esc(t('noData'))}</p></div>`;
+            } else {
+                disks.forEach(d => {
+                    const item = document.createElement('div');
+                    item.className = 'issue-item';
+                    const healthClass = (d.health === 'PASSED') ? 'official' : (d.health === 'FAILED' ? 'high' : 'low');
+                    const metrics = [];
+                    if (d.temperature) metrics.push(`Temp: ${esc(String(d.temperature))}°C`);
+                    if (d.power_on_hours) metrics.push(`POH: ${esc(String(d.power_on_hours))}`);
+                    if (d.reallocated_sectors) metrics.push(`Reallocated: ${esc(String(d.reallocated_sectors))}`);
+                    if (d.wear) metrics.push(`Wear: ${esc(String(d.wear))}%`);
+                    const desc = metrics.length ? metrics.join(' · ') : (d.note || t('noData'));
+                    item.innerHTML = `
+                        <div class="issue-content">
+                            <div class="issue-header">
+                                <span class="badge badge-${healthClass}">${esc(d.health || 'N/D')}</span>
+                                <span class="issue-title">${esc(d.model || d.device)} <span style="color:var(--text-secondary); font-weight:400;">(${esc(d.device)})</span></span>
+                            </div>
+                            <p class="issue-desc">${esc(desc)}</p>
+                        </div>
+                        <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="sudo smartctl -a ${esc(d.device)}"><i class="fa-solid fa-copy"></i> smartctl</button>`;
+                    smartList.appendChild(item);
+                });
+            }
+        }
+
+        const orphans = extra.orphans || [];
+        const orphansList = document.getElementById('orphans-list');
+        if (orphansList) {
+            orphansList.innerHTML = '';
+            if (!orphans.length) {
+                orphansList.innerHTML = `<div class="mini-row"><span class="muted">${esc(currentLanguage === 'es' ? 'Sin huérfanos.' : 'No orphans.')}</span></div>`;
+            } else {
+                orphans.slice(0, 30).forEach(p => {
+                    const row = document.createElement('div');
+                    row.className = 'mini-row';
+                    row.innerHTML = `<span>${esc(p)}</span>`;
+                    orphansList.appendChild(row);
+                });
+            }
+        }
+    }
+
+    function downloadTextFile(filename, content) {
+        const blob = new Blob([content], {type: 'text/plain;charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function renderExports(data) {
+        const exports = data.exports || {explicit: [], aur_foreign: []};
+        const status = document.getElementById('export-status');
+        if (status) {
+            status.textContent = `${(exports.explicit||[]).length} explicit · ${(exports.aur_foreign||[]).length} AUR/foreign`;
+        }
+        const btnE = document.getElementById('export-explicit-btn');
+        const btnA = document.getElementById('export-aur-btn');
+        if (btnE) btnE.onclick = () => downloadTextFile('pkglist-qqe.txt', (exports.explicit||[]).join('\n') + (exports.explicit && exports.explicit.length ? '\n' : ''));
+        if (btnA) btnA.onclick = () => downloadTextFile('aurlist-qqm.txt', (exports.aur_foreign||[]).join('\n') + (exports.aur_foreign && exports.aur_foreign.length ? '\n' : ''));
+    }
     function renderDashboard(data) {
         if (data.system) {
             applyDistroTheme(data.system.distribution_id);
@@ -416,12 +688,19 @@ document.addEventListener("DOMContentLoaded", () => {
             `;
         }
 
+        renderSecurity(data);
+        renderPerformance(data);
+        renderStorageExtra(data);
+        renderExports(data);
+
         applyLanguage();
 
         // Add copy action listeners
         document.querySelectorAll(".copy-action-btn").forEach(btn => {
+            if (btn.dataset.bound === "1") return;
+            btn.dataset.bound = "1";
             btn.addEventListener("click", () => {
-                const cmd = btn.getAttribute("data-cmd");
+                const cmd = btn.getAttribute("data-cmd") || "";
                 navigator.clipboard.writeText(cmd).then(() => {
                     const originalText = btn.innerHTML;
                     btn.innerHTML = `<i class="fa-solid fa-check"></i> ${t("copied")}`;
@@ -557,6 +836,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function updateLiveStats() {
+        if (livePaused) return;
         try {
             const res = await apiFetch("/api/stats");
             if (!res.ok) throw new Error("Error al obtener estadísticas en vivo");
@@ -589,6 +869,22 @@ document.addEventListener("DOMContentLoaded", () => {
 
     setInterval(updateLiveStats, 2500);
     updateLiveStats();
+
+    function syncPauseLiveButton() {
+        if (!pauseLiveBtn) return;
+        pauseLiveBtn.setAttribute("aria-pressed", String(livePaused));
+        pauseLiveBtn.innerHTML = livePaused
+            ? `<i class="fa-solid fa-play"></i> <span data-i18n="resumeLive">${t("resumeLive")}</span>`
+            : `<i class="fa-solid fa-pause"></i> <span data-i18n="pauseLive">${t("pauseLive")}</span>`;
+    }
+    if (pauseLiveBtn) {
+        pauseLiveBtn.addEventListener("click", () => {
+            livePaused = !livePaused;
+            syncPauseLiveButton();
+            if (!livePaused) updateLiveStats();
+        });
+        syncPauseLiveButton();
+    }
 
     function applyDistroTheme(distributionId) {
         const aliases = {
@@ -797,6 +1093,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     applyLanguage();
     scanBtn.addEventListener("click", triggerScan);
+    const smartRefreshBtn = document.getElementById('smart-refresh-btn');
+    if (smartRefreshBtn) smartRefreshBtn.addEventListener('click', triggerScan);
 
     // Initial scan
     triggerScan();
