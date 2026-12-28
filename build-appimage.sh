@@ -63,7 +63,18 @@ cp "$PROJECT_DIR/appimage/pc-analyzer.desktop" "$APPDIR/pc-analyzer.desktop"
 cp "$PROJECT_DIR/appimage/pc-analyzer.svg" "$APPDIR/pc-analyzer.svg"
 chmod +x "$APPDIR/AppRun"
 
+VERSION="$($PYTHON - <<'PY' "$PROJECT_DIR/main.py"
+import re, sys, pathlib
+text = pathlib.Path(sys.argv[1]).read_text(encoding='utf-8')
+m = re.search(r'^APP_VERSION\s*=\s*"([^"]+)"', text, re.MULTILINE)
+print(m.group(1) if m else 'unknown')
+PY
+)"
+
 OUTPUT="$PROJECT_DIR/PC-Analyzer-Linux-x86_64.AppImage"
-rm -f "$OUTPUT"
+VERSIONED_OUTPUT="$PROJECT_DIR/PC-Analyzer-Linux-v${VERSION}-x86_64.AppImage"
+rm -f "$OUTPUT" "$VERSIONED_OUTPUT"
 ARCH=x86_64 "$APPIMAGE_TOOL_PATH" "$APPDIR" "$OUTPUT"
+cp "$OUTPUT" "$VERSIONED_OUTPUT"
 echo "AppImage creada: $OUTPUT"
+echo "AppImage versionada: $VERSIONED_OUTPUT"

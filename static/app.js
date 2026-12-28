@@ -55,7 +55,7 @@ document.addEventListener("DOMContentLoaded", () => {
         es: {
             scan: "Analizar Sistema", scanning: "Analizando...", shutdown: "Apagar", hardware: "Hardware y Estado Actual",
             cpu: "CPU", driver: "Driver", governor: "Gobernador", temperature: "Temperatura", graphics: "Gráficos (GPU)",
-            battery: "Batería", charge: "Carga", health: "Salud", power: "Consumo", diagnostics: "Diagnósticos e Incidencias",
+            battery: "Batería", charge: "Carga", health: "Salud", wear: "Desgaste", power: "Consumo", diagnostics: "Diagnósticos e Incidencias",
             packages: "Paquetes Recomendados", install: "Instalar", maintenance: "Mantenimiento y Limpieza", cleanupAction: "Ejecutar Limpieza",
             maintenanceNote: "Acciones manuales para liberar caché y conservar el sistema ágil. No se ejecuta nada automáticamente.",
             manager: "Gestor", copy: "Copiar Comando", copied: "¡Copiado!", official: "Oficial", unknown: "Desconocido",
@@ -72,7 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
             termExitCode: "código",
             termError: "No se pudo abrir la terminal del sistema.",
             memory: "Memoria RAM", ramUsed: "En uso", ramAvailable: "Disponible", swap: "Swap",
-            liveMonitor: "Monitoreo en Vivo", disk: "Disco", readSpeed: "Lectura", writeSpeed: "Escritura",
+            liveMonitor: "Monitoreo en Vivo", disk: "Disco (/)", readSpeed: "Lectura", writeSpeed: "Escritura",
             topCpu: "Procesos por CPU", topMemory: "Procesos por Memoria",
             disks: "Discos y Almacenamiento", initialDisk: "Analiza el sistema para ver los discos.",
             diskHealth: "Salud", noHealth: "N/D", usedLabel: "usado",
@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
             thProto: "Proto", thAddress: "Dirección local", thPort: "Puerto", thProcess: "Proceso", thExposure: "Exposición", initialPorts: "Analiza el sistema para ver puertos en escucha.",
             powerProfileTitle: "Perfil de energía", powerProfileNote: "Sugerencia basada en estado actual. Los cambios se aplican con comandos (no desde el navegador).",
             ppSaver: "Ahorro", ppBalanced: "Balanceado", ppPerf: "Rendimiento",
-            chargeLimitTitle: "Límite de carga (batería)", chargeLimitNote: "Limitar la carga al 60-80% reduce el desgaste (tu reporte muestra 39.27% de desgaste).",
+            chargeLimitTitle: "Límite de carga (batería)", chargeLimitNote: "Limitar la carga al 60-80% puede reducir el desgaste de la batería (si tu hardware lo soporta).",
             memAdvisorTitle: "Memoria y Swap", memAdvisorNote: "Recomendaciones basadas en el uso actual (sin ejecutar nada).", initialMemAdvisor: "Analiza el sistema para ver recomendaciones.",
             bootTitle: "Arranque (systemd-analyze)",
             exportTitle: "Exportar paquetes", exportNote: "Descarga listados de paquetes (solo lectura, generado en el navegador).",
@@ -107,7 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
         en: {
             scan: "Scan System", scanning: "Scanning...", shutdown: "Shutdown", hardware: "Hardware and Current Status",
             cpu: "CPU", driver: "Driver", governor: "Governor", temperature: "Temperature", graphics: "Graphics (GPU)",
-            battery: "Battery", charge: "Charge", health: "Health", power: "Power draw", diagnostics: "Diagnostics and Issues",
+            battery: "Battery", charge: "Charge", health: "Health", wear: "Wear", power: "Power draw", diagnostics: "Diagnostics and Issues",
             packages: "Recommended Packages", install: "Install", maintenance: "Maintenance and Cleanup", cleanupAction: "Run Cleanup",
             maintenanceNote: "Manual actions to free cache and keep the system responsive. Nothing runs automatically.",
             manager: "Package manager", copy: "Copy Command", copied: "Copied!", official: "Official", unknown: "Unknown",
@@ -124,7 +124,7 @@ document.addEventListener("DOMContentLoaded", () => {
             termExitCode: "code",
             termError: "Could not open the system terminal.",
             memory: "Memory (RAM)", ramUsed: "Used", ramAvailable: "Available", swap: "Swap",
-            liveMonitor: "Live Monitor", disk: "Disk", readSpeed: "Read", writeSpeed: "Write",
+            liveMonitor: "Live Monitor", disk: "Disk (/)", readSpeed: "Read", writeSpeed: "Write",
             topCpu: "Top CPU processes", topMemory: "Top memory processes",
             disks: "Disks and Storage", initialDisk: "Scan the system to see the disks.",
             diskHealth: "Health", noHealth: "N/D", usedLabel: "used",
@@ -136,7 +136,7 @@ document.addEventListener("DOMContentLoaded", () => {
             thProto: "Proto", thAddress: "Local address", thPort: "Port", thProcess: "Process", thExposure: "Exposure", initialPorts: "Scan the system to see listening ports.",
             powerProfileTitle: "Power profile", powerProfileNote: "Suggestion based on current state. Changes are applied via commands (not from the browser).",
             ppSaver: "Power saver", ppBalanced: "Balanced", ppPerf: "Performance",
-            chargeLimitTitle: "Battery charge limit", chargeLimitNote: "Limiting charge to 60-80% reduces wear (your report shows 39.27% wear).",
+            chargeLimitTitle: "Battery charge limit", chargeLimitNote: "Limiting charge to 60-80% can reduce battery wear (if your hardware supports it).",
             memAdvisorTitle: "Memory & Swap", memAdvisorNote: "Recommendations based on current usage (no automatic changes).", initialMemAdvisor: "Scan the system to see recommendations.",
             bootTitle: "Boot (systemd-analyze)",
             exportTitle: "Export packages", exportNote: "Download package lists (read-only, generated in the browser).",
@@ -334,13 +334,29 @@ document.addEventListener("DOMContentLoaded", () => {
         const cmdBox = document.getElementById('charge-limit-cmd');
         const copyLimitBtn = document.getElementById('copy-charge-limit-btn');
         if (slider && sliderVal && cmdBox) {
-            const bat = limit.battery || 'BAT0';
+            const supportedBat = limit.supported ? (limit.battery || 'BAT0') : null;
             const updateCmd = () => {
                 const v = slider.value;
                 sliderVal.textContent = `${v}%`;
-                const cmd = `echo ${v} | sudo tee /sys/class/power_supply/${bat}/charge_control_end_threshold`;
+                if (!supportedBat) {
+                    const msg = currentLanguage === 'es'
+                        ? 'No se detectó un control de límite de carga compatible en este sistema.'
+                        : 'No compatible charge-limit control was detected on this system.';
+                    cmdBox.textContent = msg;
+                    slider.disabled = true;
+                    if (copyLimitBtn) {
+                        copyLimitBtn.setAttribute('data-cmd', '');
+                        copyLimitBtn.disabled = true;
+                    }
+                    return;
+                }
+                slider.disabled = false;
+                const cmd = `echo ${v} | sudo tee /sys/class/power_supply/${supportedBat}/charge_control_end_threshold`;
                 cmdBox.textContent = cmd;
-                if (copyLimitBtn) copyLimitBtn.setAttribute('data-cmd', cmd);
+                if (copyLimitBtn) {
+                    copyLimitBtn.setAttribute('data-cmd', cmd);
+                    copyLimitBtn.disabled = false;
+                }
             };
             slider.oninput = updateCmd;
             if (limit.supported && typeof limit.value === 'number') {
@@ -491,6 +507,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 const next = btn.nextElementSibling;
                 if (next && next.classList.contains("run-action-btn")) {
                     next.setAttribute("data-run-cmd", cmd);
+                    next.disabled = !cmd || btn.disabled;
                     const label = next.querySelector('span');
                     if (label) label.textContent = currentLanguage === "es" ? "Ejecutar" : "Run";
                 }
@@ -549,7 +566,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (bat.present) {
             document.getElementById("bat-status").textContent = translateStatus(bat.status);
             document.getElementById("bat-charge").textContent = `${bat.charge}%`;
-            document.getElementById("bat-health").textContent = `${bat.health}% (Desgaste: ${bat.wear}%)`;
+            document.getElementById("bat-health").textContent = `${bat.health}% (${t("wear")}: ${bat.wear}%)`;
             document.getElementById("bat-draw").textContent = bat.power_draw > 0 ? `${bat.power_draw} W` : "N/D";
             
             const progress = document.getElementById("bat-progress");

@@ -172,7 +172,7 @@
                             <canvas id="ram-chart" class="live-canvas" width="360" height="56"></canvas>
                         </div>
                         <div class="live-item">
-                            <h3><i class="fa-solid fa-hard-drive"></i> <span data-i18n="disk">Disco</span></h3>
+                            <h3><i class="fa-solid fa-hard-drive"></i> <span data-i18n="disk">Disco (/)</span></h3>
                             <div class="live-value-wrap">
                                 <span id="live-disk" class="live-value">0%</span>
                                 <div class="progress-bar-container"><div id="live-disk-bar" class="progress-bar" style="width: 0%"></div></div>
@@ -308,15 +308,15 @@
 
                     <section class="card">
                         <h2><i class="fa-solid fa-battery-half header-icon icon-warn"></i> <span data-i18n="chargeLimitTitle">Límite de carga (batería)</span></h2>
-                        <p class="section-note" data-i18n="chargeLimitNote">Limitar la carga al 60-80% reduce el desgaste (tu reporte muestra 39.27% de desgaste).</p>
+                        <p class="section-note" data-i18n="chargeLimitNote">Limitar la carga al 60-80% puede reducir el desgaste de la batería (si tu hardware lo soporta).</p>
                         <div class="slider-row">
                             <input id="charge-limit-slider" type="range" min="60" max="100" value="80" />
                             <span id="charge-limit-value" class="live-value" style="font-size:1rem; min-width:3rem;">80%</span>
                         </div>
                         <p id="charge-limit-current" class="issue-desc">-</p>
-                        <code id="charge-limit-cmd" class="terminal-box" style="margin-top:0.75rem;">echo 80 | sudo tee /sys/class/power_supply/BAT0/charge_control_end_threshold</code>
+                        <code id="charge-limit-cmd" class="terminal-box" style="margin-top:0.75rem;">Analiza el sistema para detectar la batería y el límite de carga.</code>
                         <div class="inline-actions" style="margin-top:0.75rem;">
-                            <button id="copy-charge-limit-btn" class="btn btn-outline btn-sm copy-action-btn" data-cmd="echo 80 | sudo tee /sys/class/power_supply/BAT0/charge_control_end_threshold"><i class="fa-solid fa-copy"></i> <span data-i18n="copy">Copiar Comando</span></button>
+                            <button id="copy-charge-limit-btn" class="btn btn-outline btn-sm copy-action-btn" data-cmd="" disabled><i class="fa-solid fa-copy"></i> <span data-i18n="copy">Copiar Comando</span></button>
                         </div>
                     </section>
                 </div>

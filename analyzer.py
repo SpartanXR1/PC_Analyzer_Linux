@@ -393,30 +393,27 @@ def get_cpu_info():
     except Exception:
         pass
 
-    # Temperature (Tctl or package temperature, fallback to thermal zones)
+    # Temperature: only report sensors that are clearly CPU-related.
+    # Avoid guessing from an arbitrary thermal zone (could be battery/GPU/etc.).
     temp = None
-    # Check thermal zones
-    for zone in range(10):
-        path = f"/sys/class/thermal/thermal_zone{zone}"
-        if os.path.exists(path):
-            try:
-                with open(f"{path}/type", "r") as f:
-                    tz_type = f.read().strip().lower()
-                # prioritize cpu thermals
-                if "cpu" in tz_type or "x86_pkg_temp" in tz_type:
-                    with open(f"{path}/temp", "r") as f:
-                        temp = int(f.read().strip()) / 1000.0
-                        break
-            except Exception:
-                pass
-    if temp is None:
-        # Fallback to any thermal zone temp
+    cpu_markers = ("x86_pkg_temp", "cpu", "coretemp", "k10temp", "tctl", "tdie", "tccd", "soc_dts")
+    try:
+        thermal_base = "/sys/class/thermal"
+        zone_names = sorted(name for name in os.listdir(thermal_base) if name.startswith("thermal_zone"))
+    except Exception:
+        zone_names = []
+    for zone_name in zone_names:
+        path = os.path.join(thermal_base, zone_name)
         try:
-            if os.path.exists("/sys/class/thermal/thermal_zone0/temp"):
-                with open("/sys/class/thermal/thermal_zone0/temp", "r") as f:
-                    temp = int(f.read().strip()) / 1000.0
+            with open(os.path.join(path, "type"), "r") as f:
+                tz_type = f.read().strip().lower()
+            if not any(marker in tz_type for marker in cpu_markers):
+                continue
+            with open(os.path.join(path, "temp"), "r") as f:
+                temp = int(f.read().strip()) / 1000.0
+                break
         except Exception:
-            pass
+            continue
     info["temp"] = temp
     return info
 
@@ -458,7 +455,7 @@ def get_battery_info():
         try:
             with open(os.path.join(path, filename), "r") as f:
                 return f.read().strip()
-        except:
+        except Exception:
             return None
 
     status = read_val("status")
@@ -469,7 +466,7 @@ def get_battery_info():
     if capacity:
         try:
             info["charge"] = int(capacity)
-        except:
+        except Exception:
             pass
 
     # Read energy or charge to determine health
@@ -483,23 +480,25 @@ def get_battery_info():
                 health = (full / design) * 100.0
                 info["health"] = min(100.0, round(health, 2))
                 info["wear"] = max(0.0, round(100.0 - health, 2))
-        except:
+        except Exception:
             pass
 
-    power_now = read_val("power_now") or read_val("current_now")
+    power_now = read_val("power_now")
+    current_now = read_val("current_now")
     voltage_now = read_val("voltage_now")
     if power_now:
         try:
-            # power_now is microwatts
+            # power_now is reported in microwatts.
             info["power_draw"] = round(float(power_now) / 1000000.0, 2)
-        except:
-            if voltage_now:
-                try:
-                    # current_now (microamperes) * voltage_now (microvolts) = microwatts
-                    watts = (float(power_now) / 1000000.0) * (float(voltage_now) / 1000000.0)
-                    info["power_draw"] = round(watts, 2)
-                except:
-                    pass
+        except Exception:
+            pass
+    elif current_now and voltage_now:
+        try:
+            # current_now (uA) * voltage_now (uV) = pW; divide by 1e12 to get W.
+            watts = (float(current_now) * float(voltage_now)) / 1_000_000_000_000.0
+            info["power_draw"] = round(watts, 2)
+        except Exception:
+            pass
     return info
 
 def read_meminfo():
