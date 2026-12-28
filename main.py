@@ -17,7 +17,7 @@ from terminal_session import start_session, get_active_session, stop_active_sess
 import dependency_checker
 import performance_tuning
 
-APP_VERSION = "0.0.6-pre-rc"
+APP_VERSION = "0.0.7-pre-rc"
 
 app = FastAPI(
     title="PC Analyzer Linux",
