@@ -71,8 +71,11 @@ print(m.group(1) if m else 'unknown')
 PY
 )"
 
+VERSIONS_DIR="$PROJECT_DIR/Versiones"
+mkdir -p "$VERSIONS_DIR"
+
 OUTPUT="$PROJECT_DIR/PC-Analyzer-Linux-x86_64.AppImage"
-VERSIONED_OUTPUT="$PROJECT_DIR/PC-Analyzer-Linux-v${VERSION}-x86_64.AppImage"
+VERSIONED_OUTPUT="$VERSIONS_DIR/PC-Analyzer-Linux-v${VERSION}-x86_64.AppImage"
 rm -f "$OUTPUT" "$VERSIONED_OUTPUT"
 ARCH=x86_64 "$APPIMAGE_TOOL_PATH" "$APPDIR" "$OUTPUT"
 cp "$OUTPUT" "$VERSIONED_OUTPUT"
