@@ -21,7 +21,7 @@ import performance_tuning
 import system_maintenance
 import system_health
 
-APP_VERSION = "0.0.9-pre-rc"
+APP_VERSION = "0.0.10-pre-rc"
 
 app = FastAPI(
     title="PC Analyzer Linux",
