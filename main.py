@@ -16,8 +16,10 @@ from analyzer import detect_package_manager, launch_cleanup_terminal, launch_com
 from terminal_session import start_session, get_active_session, stop_active_session
 import dependency_checker
 import performance_tuning
+import system_maintenance
+import system_health
 
-APP_VERSION = "0.0.7-pre-rc"
+APP_VERSION = "0.0.8-pre-rc"
 
 app = FastAPI(
     title="PC Analyzer Linux",
@@ -157,6 +159,31 @@ def api_performance_actions(swappiness: int = 10, zram_gb: int = 4, swap_gb: int
         }
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/maintenance/actions")
+def api_maintenance_actions():
+    try:
+        return system_maintenance.acciones_serializables()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/health/summary")
+def api_health_summary():
+    try:
+        return system_health.acciones_serializables()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/health/diagnostic")
+def api_health_diagnostic():
+    try:
+        path = system_health.diagnostico()
+        return {"status": "ok", "path": str(path)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

@@ -6,6 +6,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const refreshDepsBtn = document.getElementById("refresh-deps-btn");
     const installDepsBtn = document.getElementById("install-deps-btn");
     const refreshTuningBtn = document.getElementById("refresh-tuning-btn");
+    const refreshMaintenanceBtn = document.getElementById("refresh-maintenance-btn");
     const languageBtn = document.getElementById("language-btn");
     const diagnosticModal = document.getElementById("diagnostic-modal");
     const terminalModal = document.getElementById("terminal-modal");
@@ -98,6 +99,9 @@ document.addEventListener("DOMContentLoaded", () => {
             tuningTitle: "Acciones de rendimiento (generadas)", tuningNote: "Comandos sugeridos según tu sistema. No se ejecuta nada automáticamente; revisa cada acción antes de usarla.",
             tuningInitial: "Pulsa «Comprobar» para generar las acciones de rendimiento.", tuningEmpty: "No hay acciones sugeridas para este sistema.",
             tuningRun: "Ejecutar", tuningUndo: "Deshacer",
+            maintActionsTitle: "Actualizaciones, respaldos e inicio", maintActionsNote: "Acciones sugeridas (respaldo, actualización y servicios de inicio). Nada se ejecuta automáticamente.",
+            maintActionsInitial: "Pulsa «Comprobar» para ver acciones de mantenimiento.", maintActionsEmpty: "No hay acciones sugeridas.",
+            rebootRequired: "Se recomienda reiniciar el sistema.", rebootNotRequired: "No se detecta reinicio pendiente.",
             noData: "Sin datos disponibles.", noFailedUnits: "Sin unidades fallidas."
         },
         en: {
@@ -147,6 +151,9 @@ document.addEventListener("DOMContentLoaded", () => {
             tuningTitle: "Performance actions (generated)", tuningNote: "Commands suggested for your system. Nothing runs automatically; review each action before using it.",
             tuningInitial: "Press \"Check\" to generate performance actions.", tuningEmpty: "No suggested actions for this system.",
             tuningRun: "Run", tuningUndo: "Undo",
+            maintActionsTitle: "Updates, backups and startup", maintActionsNote: "Suggested actions (backup, updates and startup services). Nothing runs automatically.",
+            maintActionsInitial: "Press \"Check\" to see maintenance actions.", maintActionsEmpty: "No suggested actions.",
+            rebootRequired: "A system reboot is recommended.", rebootNotRequired: "No pending reboot detected.",
             noData: "No data available.", noFailedUnits: "No failed units."
         }
     };
@@ -1102,12 +1109,30 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function renderTuningActions(data) {
-        const list = document.getElementById('tuning-list');
+        renderActionGroups('tuning-list', (data && data.actions) || [], 'tuningEmpty');
+    }
+
+    async function loadTuningActions() {
+        if (refreshTuningBtn) { refreshTuningBtn.disabled = true; refreshTuningBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+        try {
+            const res = await apiFetch('/api/performance/actions');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Error');
+            renderTuningActions(data);
+        } catch (e) {
+            const list = document.getElementById('tuning-list');
+            if (list) list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" style="color: var(--danger); opacity:1;"></i><p>${esc(e.message)}</p></div>`;
+        } finally {
+            if (refreshTuningBtn) { refreshTuningBtn.disabled = false; refreshTuningBtn.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${t('depsRefresh')}</span>`; }
+        }
+    }
+
+    function renderActionGroups(listId, items, emptyKey) {
+        const list = document.getElementById(listId);
         if (!list) return;
-        const items = (data && data.actions) || [];
         list.innerHTML = '';
         if (!items.length) {
-            list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-circle-check" style="color: var(--success); opacity:1;"></i><p>${t('tuningEmpty')}</p></div>`;
+            list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-circle-check" style="color: var(--success); opacity:1;"></i><p>${t(emptyKey)}</p></div>`;
             return;
         }
         const riskBadge = (risk) => {
@@ -1121,18 +1146,12 @@ document.addEventListener("DOMContentLoaded", () => {
             const group = document.createElement('div');
             group.className = 'issue-item';
             const rows = byCat[cat].map(it => {
-                const undoBtn = it.undo
-                    ? `<button class="btn btn-outline btn-sm tuning-run-btn" data-cmd="${esc(it.undo)}"><i class="fa-solid fa-rotate-left"></i> ${t('tuningUndo')}</button>`
-                    : '';
+                const undoBtn = it.undo ? `<button class="btn btn-outline btn-sm tuning-run-btn" data-cmd="${esc(it.undo)}"><i class="fa-solid fa-rotate-left"></i> ${t('tuningUndo')}</button>` : '';
                 const note = it.note ? `<p class="issue-desc" style="margin:0.25rem 0 0 0;">${esc(it.note)}</p>` : '';
-                return `
-                <div style="padding:0.35rem 0; border-bottom:1px solid rgba(255,255,255,0.04);">
+                return `<div style="padding:0.35rem 0; border-bottom:1px solid rgba(255,255,255,0.04);">
                     <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;flex-wrap:wrap;">
                         <div style="min-width:0;flex:1;">
-                            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
-                                ${riskBadge(it.risk)}
-                                <span>${esc(it.name)}</span>
-                            </div>
+                            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">${riskBadge(it.risk)}<span>${esc(it.name)}</span></div>
                             ${note}
                             <code class="terminal-box" style="margin-top:0.4rem;display:block;white-space:pre-wrap;">${esc(it.command)}</code>
                         </div>
@@ -1153,18 +1172,24 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    async function loadTuningActions() {
-        if (refreshTuningBtn) { refreshTuningBtn.disabled = true; refreshTuningBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+    async function loadMaintenanceActions() {
+        if (refreshMaintenanceBtn) { refreshMaintenanceBtn.disabled = true; refreshMaintenanceBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
         try {
-            const res = await apiFetch('/api/performance/actions');
+            const res = await apiFetch('/api/maintenance/actions');
             const data = await res.json();
             if (!res.ok) throw new Error(data.detail || 'Error');
-            renderTuningActions(data);
+            const reboot = document.getElementById('maintenance-reboot');
+            if (reboot) {
+                if (data.reboot_required === true) reboot.textContent = t('rebootRequired');
+                else if (data.reboot_required === false) reboot.textContent = t('rebootNotRequired');
+                else reboot.textContent = '';
+            }
+            renderActionGroups('maintenance-actions-list', data.actions || [], 'maintActionsEmpty');
         } catch (e) {
-            const list = document.getElementById('tuning-list');
+            const list = document.getElementById('maintenance-actions-list');
             if (list) list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" style="color: var(--danger); opacity:1;"></i><p>${esc(e.message)}</p></div>`;
         } finally {
-            if (refreshTuningBtn) { refreshTuningBtn.disabled = false; refreshTuningBtn.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${t('depsRefresh')}</span>`; }
+            if (refreshMaintenanceBtn) { refreshMaintenanceBtn.disabled = false; refreshMaintenanceBtn.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${t('depsRefresh')}</span>`; }
         }
     }
 
@@ -1245,6 +1270,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (refreshDepsBtn) refreshDepsBtn.addEventListener("click", () => loadDependencies());
     if (installDepsBtn) installDepsBtn.addEventListener("click", () => startTerminalRun("install-deps", "", installDepsBtn));
     if (refreshTuningBtn) refreshTuningBtn.addEventListener("click", () => loadTuningActions());
+    if (refreshMaintenanceBtn) refreshMaintenanceBtn.addEventListener("click", () => loadMaintenanceActions());
 
     document.getElementById("close-diagnostic-modal").addEventListener("click", closeDiagnosticModal);
     diagnosticModal.addEventListener("click", event => {

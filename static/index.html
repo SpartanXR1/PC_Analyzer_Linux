@@ -401,6 +401,20 @@
                     </div>
                 </section>
 
+                <section class="card" style="margin-top:1rem;">
+                    <div class="section-heading">
+                        <h2><i class="fa-solid fa-screwdriver-wrench header-icon icon-info"></i> <span data-i18n="maintActionsTitle">Actualizaciones, respaldos e inicio</span></h2>
+                        <div class="inline-actions">
+                            <button id="refresh-maintenance-btn" class="btn btn-outline btn-sm"><i class="fa-solid fa-rotate"></i> <span data-i18n="depsRefresh">Comprobar</span></button>
+                        </div>
+                    </div>
+                    <p class="section-note" data-i18n="maintActionsNote">Acciones sugeridas (respaldo, actualización y servicios de inicio). Nada se ejecuta automáticamente.</p>
+                    <p id="maintenance-reboot" class="issue-desc" style="margin-top:0.5rem;"></p>
+                    <div id="maintenance-actions-list" class="flex-column gap-md" style="margin-top:0.75rem;">
+                        <div class="empty-state"><i class="fa-solid fa-screwdriver-wrench"></i><p data-i18n="maintActionsInitial">Pulsa «Comprobar» para ver acciones de mantenimiento.</p></div>
+                    </div>
+                </section>
+
                 <div class="grid-two" style="margin-top:1rem;">
                     <section class="card">
                         <h2><i class="fa-solid fa-file-export header-icon icon-info"></i> <span data-i18n="exportTitle">Exportar paquetes</span></h2>
