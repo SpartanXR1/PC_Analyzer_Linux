@@ -7,6 +7,7 @@ SSE and keystrokes are forwarded to the PTY master.
 Only one session is active at a time (the app is a single local user).
 """
 
+import codecs
 import fcntl
 import os
 import pty
@@ -99,6 +100,15 @@ class TerminalSession:
             fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 120, 0, 0))
         except OSError:
             pass
+        env = dict(os.environ)
+        env.setdefault("TERM", "xterm-256color")
+        env.setdefault("COLORTERM", "truecolor")
+        # Garantizar UTF-8 para evitar caracteres rotos en la mini terminal.
+        if "utf" not in (env.get("LC_ALL") or env.get("LC_CTYPE") or env.get("LANG", "")).lower():
+            env["LC_CTYPE"] = "C.UTF-8"
+            env.setdefault("LANG", "C.UTF-8")
+        env.setdefault("PYTHONIOENCODING", "utf-8")
+        env.setdefault("PYTHONUTF8", "1")
         self.proc = subprocess.Popen(
             ["bash", "-c", script],
             stdin=slave,
@@ -106,6 +116,7 @@ class TerminalSession:
             stderr=slave,
             close_fds=True,
             preexec_fn=_setup_tty,
+            env=env,
         )
         os.close(slave)
         self.master_fd = master
@@ -114,6 +125,7 @@ class TerminalSession:
         return self
 
     def _reader(self):
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         try:
             while True:
                 ready, _, _ = select.select([self.master_fd], [], [], 0.5)
@@ -125,9 +137,18 @@ class TerminalSession:
                     break
                 if not data:
                     break
-                self._emit(("out", data.decode("utf-8", "replace")))
+                text = decoder.decode(data)
+                if text:
+                    self._emit(("out", text))
         except Exception:
             pass
+        finally:
+            try:
+                tail = decoder.decode(b"", final=True)
+            except Exception:
+                tail = ""
+            if tail:
+                self._emit(("out", tail))
 
     def _waiter(self):
         try:
