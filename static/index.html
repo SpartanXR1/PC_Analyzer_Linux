@@ -339,6 +339,24 @@
                         <div id="boot-blame-list" class="mini-list"></div>
                     </section>
                 </div>
+
+                <section class="card" style="margin-top:1rem;">
+                    <div class="section-heading">
+                        <h2><i class="fa-solid fa-gauge-high header-icon icon-info"></i> <span data-i18n="tuningTitle">Acciones de rendimiento (generadas)</span></h2>
+                        <div class="inline-actions">
+                            <button id="refresh-tuning-btn" class="btn btn-outline btn-sm">
+                                <i class="fa-solid fa-rotate"></i> <span data-i18n="depsRefresh">Comprobar</span>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="section-note" data-i18n="tuningNote">Comandos sugeridos según tu sistema. No se ejecuta nada automáticamente; revisa cada acción antes de usarla.</p>
+                    <div id="tuning-list" class="flex-column gap-md" style="margin-top:0.75rem;">
+                        <div class="empty-state">
+                            <i class="fa-solid fa-sliders"></i>
+                            <p data-i18n="tuningInitial">Pulsa «Comprobar» para generar las acciones de rendimiento.</p>
+                        </div>
+                    </div>
+                </section>
             </div>
 
             <!-- TAB: Diagnóstico y Limpieza -->
@@ -357,6 +375,28 @@
                         <div class="empty-state">
                             <i class="fa-solid fa-broom"></i>
                             <p data-i18n="initialCleanup">Analiza el sistema para revisar cachés y archivos residuales.</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="card" style="margin-top:1rem;">
+                    <div class="section-heading">
+                        <h2><i class="fa-solid fa-photo-film header-icon icon-info"></i> <span data-i18n="depsTitle">Dependencias del sistema</span></h2>
+                        <div class="inline-actions">
+                            <button id="refresh-deps-btn" class="btn btn-outline btn-sm">
+                                <i class="fa-solid fa-rotate"></i> <span data-i18n="depsRefresh">Comprobar</span>
+                            </button>
+                            <button id="install-deps-btn" class="btn btn-primary btn-sm" disabled>
+                                <i class="fa-solid fa-terminal"></i> <span data-i18n="depsInstall">Instalar faltantes</span>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="section-note" data-i18n="depsNote">Códecs multimedia, fuentes y herramientas de disco de uso diario. No se instala nada automáticamente.</p>
+                    <p id="deps-summary" class="issue-desc" style="margin-top:0.5rem;"></p>
+                    <div id="deps-list" class="flex-column gap-md" style="margin-top:0.75rem;">
+                        <div class="empty-state">
+                            <i class="fa-solid fa-puzzle-piece"></i>
+                            <p data-i18n="depsInitial">Pulsa «Comprobar» para revisar las dependencias del sistema.</p>
                         </div>
                     </div>
                 </section>

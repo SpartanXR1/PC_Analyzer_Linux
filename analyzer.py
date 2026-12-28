@@ -117,9 +117,15 @@ PACKAGE_CACHE_CLEAN_COMMANDS = {
 
 
 def detect_package_manager():
-    for manager in ("pacman", "apt", "dnf", "yum", "zypper", "apk", "xbps"):
-        executable = "apt-get" if manager == "apt" else manager
-        if shutil.which(executable):
+    # Fuente de verdad compartida (dependency_checker) para los gestores soportados
+    # por el módulo de dependencias; se extiende aquí con gestores extra.
+    try:
+        import dependency_checker as _dc
+        return _dc.detectar_gestor()
+    except RuntimeError:
+        pass
+    for manager in ("yum", "apk", "xbps"):
+        if shutil.which(manager):
             return manager
     return None
 

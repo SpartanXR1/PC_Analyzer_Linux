@@ -3,6 +3,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const shutdownBtn = document.getElementById("shutdown-btn");
     const cleanupBtn = document.getElementById("cleanup-btn");
     const installRecommendationsBtn = document.getElementById("install-recommendations-btn");
+    const refreshDepsBtn = document.getElementById("refresh-deps-btn");
+    const installDepsBtn = document.getElementById("install-deps-btn");
+    const refreshTuningBtn = document.getElementById("refresh-tuning-btn");
     const languageBtn = document.getElementById("language-btn");
     const diagnosticModal = document.getElementById("diagnostic-modal");
     const terminalModal = document.getElementById("terminal-modal");
@@ -85,6 +88,16 @@ document.addEventListener("DOMContentLoaded", () => {
             bootTitle: "Arranque (systemd-analyze)",
             exportTitle: "Exportar paquetes", exportNote: "Descarga listados de paquetes (solo lectura, generado en el navegador).",
             orphansTitle: "Paquetes huérfanos", orphansNote: "Dependencias instaladas que ya no son requeridas (pacman -Qdtq).",
+            depsTitle: "Dependencias del sistema", depsRefresh: "Comprobar", depsInstall: "Instalar faltantes",
+            depsNote: "Códecs multimedia, fuentes y herramientas de disco de uso diario. No se instala nada automáticamente.",
+            depsInitial: "Pulsa «Comprobar» para revisar las dependencias del sistema.",
+            depsNoMissing: "Todas las dependencias disponibles están instaladas.",
+            depsMissing: "faltantes", depsInstalled: "instaladas", depsUnavailable: "no disponibles",
+            depsEulaConfirm: "Algunas fuentes (Microsoft Core Fonts) requieren aceptar una licencia (EULA). ¿Aceptas la EULA e instalas las dependencias faltantes?",
+            depsInstallConfirm: "Se abrirá una terminal para instalar las dependencias faltantes. ¿Deseas continuar?",
+            tuningTitle: "Acciones de rendimiento (generadas)", tuningNote: "Comandos sugeridos según tu sistema. No se ejecuta nada automáticamente; revisa cada acción antes de usarla.",
+            tuningInitial: "Pulsa «Comprobar» para generar las acciones de rendimiento.", tuningEmpty: "No hay acciones sugeridas para este sistema.",
+            tuningRun: "Ejecutar", tuningUndo: "Deshacer",
             noData: "Sin datos disponibles.", noFailedUnits: "Sin unidades fallidas."
         },
         en: {
@@ -124,6 +137,16 @@ document.addEventListener("DOMContentLoaded", () => {
             bootTitle: "Boot (systemd-analyze)",
             exportTitle: "Export packages", exportNote: "Download package lists (read-only, generated in the browser).",
             orphansTitle: "Orphaned packages", orphansNote: "Installed dependencies no longer required (pacman -Qdtq).",
+            depsTitle: "System dependencies", depsRefresh: "Check", depsInstall: "Install missing",
+            depsNote: "Everyday multimedia codecs, fonts and disk tools. Nothing is installed automatically.",
+            depsInitial: "Press \"Check\" to review system dependencies.",
+            depsNoMissing: "All available dependencies are installed.",
+            depsMissing: "missing", depsInstalled: "installed", depsUnavailable: "unavailable",
+            depsEulaConfirm: "Some fonts (Microsoft Core Fonts) require accepting a license (EULA). Accept the EULA and install missing dependencies?",
+            depsInstallConfirm: "A terminal will open to install missing dependencies. Continue?",
+            tuningTitle: "Performance actions (generated)", tuningNote: "Commands suggested for your system. Nothing runs automatically; review each action before using it.",
+            tuningInitial: "Press \"Check\" to generate performance actions.", tuningEmpty: "No suggested actions for this system.",
+            tuningRun: "Run", tuningUndo: "Undo",
             noData: "No data available.", noFailedUnits: "No failed units."
         }
     };
@@ -1025,14 +1048,142 @@ document.addEventListener("DOMContentLoaded", () => {
         }).catch(() => {});
     }
 
+    let lastDepsData = null;
+
+    function renderDependencies(data) {
+        lastDepsData = data;
+        const list = document.getElementById('deps-list');
+        const summary = document.getElementById('deps-summary');
+        if (!list) return;
+        list.innerHTML = '';
+        const items = (data && data.items) || [];
+        const byCat = {};
+        items.forEach(it => { (byCat[it.category] ||= []).push(it); });
+        const statusBadge = (status) => {
+            if (status === 'instalado') return `<span class="badge badge-official">✔</span>`;
+            if (status === 'falta') return `<span class="badge badge-medium">●</span>`;
+            return `<span class="badge badge-high">✖</span>`;
+        };
+        Object.keys(byCat).forEach(cat => {
+            const group = document.createElement('div');
+            group.className = 'issue-item';
+            const rows = byCat[cat].map(it => `
+                <div style="display:flex;justify-content:space-between;gap:0.75rem;padding:0.2rem 0;align-items:center;">
+                    <span>${esc(it.name)}${it.eula ? ' <span class="badge badge-low">EULA</span>' : ''}</span>
+                    <span style="display:flex;gap:0.5rem;align-items:center;">
+                        <span class="issue-desc" style="margin:0;">${esc(it.package || '-')}</span>
+                        ${statusBadge(it.status)}
+                    </span>
+                </div>`).join('');
+            group.innerHTML = `<div class="issue-content" style="width:100%"><div class="issue-header"><span class="issue-title">${esc(cat)}</span></div>${rows}</div>`;
+            list.appendChild(group);
+        });
+        if (!items.length) {
+            list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-circle-check" style="color: var(--success); opacity:1;"></i><p>${t('depsNoMissing')}</p></div>`;
+        }
+        const s = (data && data.summary) || {};
+        if (summary) summary.textContent = `${s.installed || 0} ${t('depsInstalled')} · ${s.missing || 0} ${t('depsMissing')} · ${s.unavailable || 0} ${t('depsUnavailable')}`;
+        if (installDepsBtn) installDepsBtn.disabled = !((s.missing || 0) > 0);
+    }
+
+    async function loadDependencies() {
+        if (refreshDepsBtn) { refreshDepsBtn.disabled = true; refreshDepsBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+        try {
+            const res = await apiFetch('/api/dependencies');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Error');
+            renderDependencies(data);
+        } catch (e) {
+            const list = document.getElementById('deps-list');
+            if (list) list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" style="color: var(--danger); opacity:1;"></i><p>${esc(e.message)}</p></div>`;
+        } finally {
+            if (refreshDepsBtn) { refreshDepsBtn.disabled = false; refreshDepsBtn.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${t('depsRefresh')}</span>`; }
+        }
+    }
+
+    function renderTuningActions(data) {
+        const list = document.getElementById('tuning-list');
+        if (!list) return;
+        const items = (data && data.actions) || [];
+        list.innerHTML = '';
+        if (!items.length) {
+            list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-circle-check" style="color: var(--success); opacity:1;"></i><p>${t('tuningEmpty')}</p></div>`;
+            return;
+        }
+        const riskBadge = (risk) => {
+            if (risk === 'seguro') return '<span class="badge badge-official">seguro</span>';
+            if (risk === 'precaucion') return '<span class="badge badge-medium">precaución</span>';
+            return '<span class="badge badge-high">avanzado</span>';
+        };
+        const byCat = {};
+        items.forEach(it => { (byCat[it.category] ||= []).push(it); });
+        Object.keys(byCat).forEach(cat => {
+            const group = document.createElement('div');
+            group.className = 'issue-item';
+            const rows = byCat[cat].map(it => {
+                const undoBtn = it.undo
+                    ? `<button class="btn btn-outline btn-sm tuning-run-btn" data-cmd="${esc(it.undo)}"><i class="fa-solid fa-rotate-left"></i> ${t('tuningUndo')}</button>`
+                    : '';
+                const note = it.note ? `<p class="issue-desc" style="margin:0.25rem 0 0 0;">${esc(it.note)}</p>` : '';
+                return `
+                <div style="padding:0.35rem 0; border-bottom:1px solid rgba(255,255,255,0.04);">
+                    <div style="display:flex;justify-content:space-between;gap:0.75rem;align-items:flex-start;flex-wrap:wrap;">
+                        <div style="min-width:0;flex:1;">
+                            <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+                                ${riskBadge(it.risk)}
+                                <span>${esc(it.name)}</span>
+                            </div>
+                            ${note}
+                            <code class="terminal-box" style="margin-top:0.4rem;display:block;white-space:pre-wrap;">${esc(it.command)}</code>
+                        </div>
+                        <div class="inline-actions" style="flex-shrink:0;">
+                            <button class="btn btn-outline btn-sm copy-action-btn" data-cmd="${esc(it.command)}"><i class="fa-solid fa-copy"></i> ${t('copy')}</button>
+                            <button class="btn btn-outline btn-sm tuning-run-btn" data-cmd="${esc(it.command)}"><i class="fa-solid fa-play"></i> ${t('tuningRun')}</button>
+                            ${undoBtn}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+            group.innerHTML = `<div class="issue-content" style="width:100%"><div class="issue-header"><span class="issue-title">${esc(cat)}</span></div>${rows}</div>`;
+            list.appendChild(group);
+        });
+        bindCommandButtons(list);
+        list.querySelectorAll('.tuning-run-btn[data-cmd]').forEach(btn => {
+            btn.addEventListener('click', () => startTerminalRun('run', btn.getAttribute('data-cmd') || '', btn));
+        });
+    }
+
+    async function loadTuningActions() {
+        if (refreshTuningBtn) { refreshTuningBtn.disabled = true; refreshTuningBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>'; }
+        try {
+            const res = await apiFetch('/api/performance/actions');
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Error');
+            renderTuningActions(data);
+        } catch (e) {
+            const list = document.getElementById('tuning-list');
+            if (list) list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" style="color: var(--danger); opacity:1;"></i><p>${esc(e.message)}</p></div>`;
+        } finally {
+            if (refreshTuningBtn) { refreshTuningBtn.disabled = false; refreshTuningBtn.innerHTML = `<i class="fa-solid fa-rotate"></i> <span>${t('depsRefresh')}</span>`; }
+        }
+    }
+
     async function startTerminalRun(action, command = "", sourceBtn = null) {
         const isCleanup = action === "cleanup";
         const isInstall = action === "install";
+        const isInstallDeps = action === "install-deps";
         const isRun = action === "run";
-        const btn = sourceBtn || (isCleanup ? cleanupBtn : (isInstall ? installRecommendationsBtn : null));
+        const btn = sourceBtn || (isCleanup ? cleanupBtn : (isInstall ? installRecommendationsBtn : (isInstallDeps ? installDepsBtn : null)));
 
         if (isCleanup && !confirm(t("cleanupConfirm"))) return;
         if (isInstall && !confirm(t("installConfirm"))) return;
+        let acceptEula = false;
+        if (isInstallDeps) {
+            const eulaMissing = !!(lastDepsData && lastDepsData.summary && lastDepsData.summary.missing_eula > 0);
+            const msg = eulaMissing ? t("depsEulaConfirm") : t("depsInstallConfirm");
+            if (!confirm(msg)) return;
+            acceptEula = eulaMissing; // explicit confirmation covers EULA acceptance
+        }
         if (isRun) {
             const msg = currentLanguage === "es"
                 ? `Se ejecutará este comando en la terminal embebida:\n\n${command}\n\n¿Continuar?`
@@ -1046,7 +1197,7 @@ document.addEventListener("DOMContentLoaded", () => {
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ...';
         }
         try {
-            const payload = isRun ? { action, command } : { action };
+            const payload = isRun ? { action, command } : (isInstallDeps ? { action, accept_eula: acceptEula } : { action });
             const res = await apiFetch("/api/terminal/start", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
@@ -1090,6 +1241,9 @@ document.addEventListener("DOMContentLoaded", () => {
     cleanupBtn.addEventListener("click", () => startTerminalRun("cleanup"));
 
     installRecommendationsBtn.addEventListener("click", () => startTerminalRun("install"));
+
+    if (refreshDepsBtn) refreshDepsBtn.addEventListener("click", () => loadDependencies());
+    if (installDepsBtn) installDepsBtn.addEventListener("click", () => startTerminalRun("install-deps", "", installDepsBtn));
 
     document.getElementById("close-diagnostic-modal").addEventListener("click", closeDiagnosticModal);
     diagnosticModal.addEventListener("click", event => {

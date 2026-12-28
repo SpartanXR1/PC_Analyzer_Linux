@@ -231,7 +231,7 @@ body[data-distro="opensuse"], body[data-distro="mint"], body[data-distro="manjar
 /* Stats Grid Inside Card */
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
     gap: 0.85rem;
 }
 
@@ -700,7 +700,7 @@ body[data-distro="opensuse"], body[data-distro="mint"], body[data-distro="manjar
 /* Process lists */
 .process-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
     gap: 0.85rem;
 }
 
@@ -889,7 +889,7 @@ body[data-distro="opensuse"], body[data-distro="mint"], body[data-distro="manjar
 
 .grid-two {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr));
     gap: 1rem;
     margin-top: 1rem;
 }
@@ -913,7 +913,7 @@ body[data-distro="opensuse"], body[data-distro="mint"], body[data-distro="manjar
 
 .security-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
     gap: 1rem;
 }
 

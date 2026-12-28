@@ -14,8 +14,10 @@ import threading
 import webbrowser
 from analyzer import detect_package_manager, launch_cleanup_terminal, launch_commands_terminal, perform_scan, get_live_stats, get_cleanup_commands
 from terminal_session import start_session, get_active_session, stop_active_session
+import dependency_checker
+import performance_tuning
 
-APP_VERSION = "0.0.5-pre-rc"
+APP_VERSION = "0.0.6-pre-rc"
 
 app = FastAPI(
     title="PC Analyzer Linux",
@@ -132,6 +134,33 @@ def get_install_commands():
     ))
 
 
+@app.get("/api/dependencies")
+def api_dependencies():
+    try:
+        return dependency_checker.scan_serializable()
+    except RuntimeError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/performance/actions")
+def api_performance_actions(swappiness: int = 10, zram_gb: int = 4, swap_gb: int = 4, undervolt_mv: int = 50):
+    try:
+        return {
+            "actions": performance_tuning.acciones_serializables(
+                swappiness=swappiness,
+                zram_gb=zram_gb,
+                swap_gb=swap_gb,
+                undervolt_mv=undervolt_mv,
+            )
+        }
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.get("/api/commands")
 def api_commands(action: str = ""):
     """Deprecated: kept for reference. Use /api/terminal/start instead."""
@@ -158,6 +187,7 @@ def api_install_recommendations():
 class TerminalStartPayload(BaseModel):
     action: str = ""
     command: str = ""
+    accept_eula: bool = False
 
 
 class TerminalInputPayload(BaseModel):
@@ -177,6 +207,24 @@ def api_terminal_start(payload: TerminalStartPayload):
         title = "Instalación de paquetes recomendados"
         if not commands:
             raise HTTPException(status_code=404, detail="No hay paquetes disponibles para instalar.")
+    elif action == "install-deps":
+        try:
+            gestor = dependency_checker.detectar_gestor()
+            estados = dependency_checker.escanear(gestor)
+        except RuntimeError as err:
+            raise HTTPException(status_code=400, detail=str(err))
+        commands, paquetes, _ = dependency_checker.build_install_commands(
+            gestor, estados, aceptar_eula=payload.accept_eula, use_pkexec=False
+        )
+        title = "Instalación de dependencias del sistema"
+        if not commands:
+            missing = [e for e in estados if e.estado == "falta"]
+            if missing and not payload.accept_eula and any(e.dep.eula for e in missing):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Hay dependencias faltantes que requieren aceptar la EULA (fuentes Microsoft). Vuelve a intentarlo aceptando la EULA.",
+                )
+            raise HTTPException(status_code=404, detail="No hay dependencias faltantes para instalar.")
     elif action == "run":
         command = (payload.command or "").strip()
         if not command:
@@ -186,7 +234,7 @@ def api_terminal_start(payload: TerminalStartPayload):
         commands = [command]
         title = "Ejecución de comando"
     else:
-        raise HTTPException(status_code=400, detail="Acción no válida. Usa 'cleanup', 'install' o 'run'.")
+        raise HTTPException(status_code=400, detail="Acción no válida. Usa 'cleanup', 'install', 'install-deps' o 'run'.")
     session = start_session(commands, title)
     return {"id": session.id, "title": session.title, "count": len(commands)}
 
