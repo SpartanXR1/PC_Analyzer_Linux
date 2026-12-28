@@ -12,6 +12,8 @@ import sys
 import time
 import threading
 import webbrowser
+import socket
+import allowed_commands
 from analyzer import detect_package_manager, launch_cleanup_terminal, launch_commands_terminal, perform_scan, get_live_stats, get_cleanup_commands
 from terminal_session import start_session, get_active_session, stop_active_session
 import dependency_checker
@@ -40,6 +42,9 @@ API_TOKEN = secrets.token_urlsafe(32)
 TOKEN_HEADER = "X-PC-Analyzer-Token"
 TOKEN_PLACEHOLDER = "__PC_ANALYZER_TOKEN__"
 # EventSource cannot set headers, so the SSE endpoint also accepts ?token=.
+BOOT_KEYS = {secrets.token_urlsafe(32)}  # un solo uso
+SESSION_COOKIE = secrets.token_urlsafe(32)
+COOKIE_NAME = "pc_analyzer_session"
 TOKEN_EXEMPT_PATHS = {"/api/terminal/events"}
 
 CSP = "; ".join([
@@ -94,7 +99,11 @@ def check_heartbeat():
     time.sleep(10)
     while True:
         time.sleep(2)
-        if time.time() - last_heartbeat > 8:
+        session = get_active_session()
+        if session is not None and not session.done:
+            last_heartbeat = time.time()
+            continue
+        if time.time() - last_heartbeat > 90:
             print("No active browser window detected (heartbeat timeout). Shutting down...")
             os.kill(os.getpid(), signal.SIGINT)
             break
@@ -104,7 +113,7 @@ def api_scan():
     try:
         data = perform_scan()
         data["version"] = APP_VERSION
-        return data
+        return allowed_commands.registrar(data)
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -149,14 +158,14 @@ def api_dependencies():
 @app.get("/api/performance/actions")
 def api_performance_actions(swappiness: int = 10, zram_gb: int = 4, swap_gb: int = 4, undervolt_mv: int = 50):
     try:
-        return {
+        return allowed_commands.registrar({
             "actions": performance_tuning.acciones_serializables(
                 swappiness=swappiness,
                 zram_gb=zram_gb,
                 swap_gb=swap_gb,
                 undervolt_mv=undervolt_mv,
             )
-        }
+        })
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err))
     except Exception as e:
@@ -166,7 +175,7 @@ def api_performance_actions(swappiness: int = 10, zram_gb: int = 4, swap_gb: int
 @app.get("/api/maintenance/actions")
 def api_maintenance_actions():
     try:
-        return system_maintenance.acciones_serializables()
+        return allowed_commands.registrar(system_maintenance.acciones_serializables())
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -174,7 +183,7 @@ def api_maintenance_actions():
 @app.get("/api/health/summary")
 def api_health_summary():
     try:
-        return system_health.acciones_serializables()
+        return allowed_commands.registrar(system_health.acciones_serializables())
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -258,6 +267,8 @@ def api_terminal_start(payload: TerminalStartPayload):
             raise HTTPException(status_code=400, detail="Falta el comando a ejecutar.")
         if len(command) > 4000:
             raise HTTPException(status_code=400, detail="Comando demasiado largo.")
+        if not allowed_commands.permitido(command):
+            raise HTTPException(status_code=403, detail="Comando no permitido. Actualiza la sección e inténtalo de nuevo.")
         commands = [command]
         title = "Ejecución de comando"
     else:
@@ -358,7 +369,12 @@ VERSION_PLACEHOLDER = "__PC_ANALYZER_VERSION__"
 
 
 @app.get("/", response_class=HTMLResponse)
-def get_index():
+def get_index(request: Request, k: str = ""):
+    first_visit = k in BOOT_KEYS
+    if first_visit:
+        BOOT_KEYS.discard(k)
+    elif not secrets.compare_digest(request.cookies.get(COOKIE_NAME, "").encode(), SESSION_COOKIE.encode()):
+        return HTMLResponse("<h1>403</h1><p>Abre PC Analyzer desde la aplicaci&oacute;n.</p>", status_code=403)
     index_file = os.path.join(static_path, "index.html")
     if os.path.exists(index_file):
         with open(index_file, "r") as f:
@@ -366,7 +382,10 @@ def get_index():
         # Hand the per-process token to our own frontend only.
         html = html.replace(TOKEN_PLACEHOLDER, API_TOKEN)
         html = html.replace(VERSION_PLACEHOLDER, APP_VERSION)
-        return HTMLResponse(content=html)
+        response = HTMLResponse(content=html)
+        if first_visit:
+            response.set_cookie(COOKIE_NAME, SESSION_COOKIE, httponly=True, samesite="strict")
+        return response
     return HTMLResponse(content="<h1>PC Analyzer Linux</h1><p>Frontend assets are building...</p>")
 
 app.mount("/static", StaticFiles(directory=static_path), name="static")
@@ -375,11 +394,15 @@ if __name__ == "__main__":
     import uvicorn
     
     # Open the default web browser automatically
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+
     def open_browser():
         time.sleep(1.5)
-        webbrowser.open("http://127.0.0.1:8000")
+        webbrowser.open(f"http://127.0.0.1:{port}/?k={next(iter(BOOT_KEYS))}")
         
     threading.Thread(target=open_browser, daemon=True).start()
     
     # Run the server
-    uvicorn.run(app, host="127.0.0.1", port=8000, reload=False)
+    uvicorn.Server(uvicorn.Config(app, access_log=False)).run(sockets=[sock])

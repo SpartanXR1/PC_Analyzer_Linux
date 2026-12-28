@@ -105,6 +105,9 @@ DEFAULT_PREFERRED_GROUP_MEMBER = {
 }
 
 # Command that cleans the cache of each supported package manager
+SAFE_CACHE_DIRS = ("thumbnails", "pip")
+SAFE_CACHE_COMMAND = " ".join(["rm -rf --"] + [f'"$HOME/.cache/{d}"' for d in SAFE_CACHE_DIRS])
+
 PACKAGE_CACHE_CLEAN_COMMANDS = {
     "apt": "sudo apt-get clean",
     "pacman": "sudo pacman -Sc --noconfirm",
@@ -198,12 +201,12 @@ def get_directory_size(path):
 def get_cleanup_recommendations(package_manager):
     recommendations = []
     user_cache = os.path.expanduser("~/.cache")
-    user_cache_size = get_directory_size(user_cache)
+    user_cache_size = sum(get_directory_size(os.path.join(user_cache, d)) for d in SAFE_CACHE_DIRS)
     if user_cache_size:
         recommendations.append({
-            "title": "Caché de aplicaciones del usuario",
+            "title": "Miniaturas y caché de pip",
             "description": f"Ocupa aproximadamente {format_size(user_cache_size)}. Cierra las aplicaciones antes de limpiarla.",
-            "command": "find ~/.cache -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +",
+            "command": SAFE_CACHE_COMMAND,
             "severity": "low"
         })
 
@@ -261,7 +264,7 @@ def launch_commands_terminal(commands, title):
 
 def get_cleanup_commands(package_manager):
     """Action commands executed by the cleanup action (shown in the terminal modal)."""
-    commands = ["find ~/.cache -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +"]
+    commands = [SAFE_CACHE_COMMAND]
     cache_command = PACKAGE_CACHE_CLEAN_COMMANDS.get(package_manager)
     if cache_command:
         commands.append(cache_command)
@@ -272,8 +275,8 @@ def get_cleanup_commands(package_manager):
 def launch_cleanup_terminal(package_manager):
     commands = [
         "echo 'PC Analyzer Linux: limpieza y mantenimiento del sistema'",
-        "echo 'Cerrando caché de aplicaciones del usuario...'",
-        "if [ -d ~/.cache ]; then find ~/.cache -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +; fi",
+        "echo 'Borrando miniaturas y caché de pip...'",
+        SAFE_CACHE_COMMAND,
     ]
     if package_manager in PACKAGE_CACHE_CLEAN_COMMANDS:
         commands.extend([
@@ -892,7 +895,7 @@ def get_boot_info():
     info = {"total": "", "blame": []}
     out, code = run_cmd("systemd-analyze 2>/dev/null | head -n 2", timeout=6)
     if code == 0:
-        info["total"] = out.splitlines()[0].strip()
+        info["total"] = (out.splitlines() or [""])[0].strip()
     blame, _ = run_cmd("systemd-analyze blame --no-pager 2>/dev/null | head -n 10", timeout=8)
     for line in blame.splitlines():
         line=line.strip()
